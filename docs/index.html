@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PC Monitor · painel em tempo real do seu PC, em qualquer aparelho da rede</title>
+<meta name="description" content="Veja CPU, memória RAM, GPU, temperaturas, bateria, discos, rede e processos do seu PC Windows ao vivo, pelo celular ou outro computador da mesma rede. Gratuito, sem conta, sem nuvem." />
+<meta name="color-scheme" content="dark" />
+<meta property="og:title" content="PC Monitor" />
+<meta property="og:description" content="Painel em tempo real do seu PC Windows, acessível por qualquer aparelho da rede local." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%2312b863'/><path d='M7 19l5-6 4 4 5-8 4 5' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script>
+  /* ===== Configuração: troque aqui se o repositório ou a versão mudarem ===== */
+  window.PCMON = { repo: "WattsBR/PC-MONITOR", version: "1.1.0" };
+</script>
+<style>
+  :root {
+    --bg: #0a0a0b; --card: #121214; --muted: #1a1a1d; --border: #26262a;
+    --fg: #f4f4f5; --dim: #8b8b94;
+    --green: #3bf08c; --cyan: #22d3ee; --violet: #6a5cff; --amber: #ffb800; --pink: #ff3da5; --orange: #ff5a1f;
+    --sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans);
+    -webkit-font-smoothing: antialiased; line-height: 1.55;
+    background-image: radial-gradient(rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  a { color: inherit; }
+  .wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(12px); background: rgba(10,10,11,.72); border-bottom: 1px solid var(--border); }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.02em; text-decoration: none; }
+  .brand svg { width: 26px; height: 26px; }
+  nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--dim); }
+  nav ul a { text-decoration: none; transition: color .15s; }
+  nav ul a:hover { color: var(--fg); }
+  @media (max-width: 720px) { nav ul { display: none; } }
+
+  /* buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; border-radius: 14px;
+    font: 600 15px var(--sans); text-decoration: none; border: 1px solid var(--border); transition: transform .15s, background .15s, border-color .15s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  .btn-primary { background: var(--green); color: #052e16; border-color: transparent; }
+  .btn-primary:hover { background: #6af5a8; }
+  .btn-ghost { background: var(--card); }
+  .btn-ghost:hover { border-color: #3a3a40; }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* hero */
+  .hero { padding-top: 84px; padding-bottom: 40px; text-align: center; }
+  @media (max-width: 600px) { .wrap { padding: 0 16px; } .hero { padding-top: 56px; } .demo { padding: 8px; border-radius: 26px; } }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card); font: 500 12px var(--mono); color: var(--dim);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(59,240,140,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(59,240,140,0); } 100% { box-shadow: 0 0 0 0 rgba(59,240,140,0); } }
+  h1 { font-size: clamp(38px, 6.4vw, 72px); line-height: 1.02; letter-spacing: -.045em; font-weight: 600; margin: 22px auto 0; max-width: 900px; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, var(--cyan), var(--green)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: clamp(16px, 2vw, 19px); color: var(--dim); max-width: 640px; margin: 20px auto 0; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
+  .meta { margin-top: 16px; font-size: 13px; color: var(--dim); }
+
+  /* demo */
+  .demo { margin-top: 56px; padding: 14px; border-radius: 34px; border: 1px solid var(--border); background: rgba(18,18,20,.6); box-shadow: 0 40px 120px -40px rgba(106,92,255,.35); }
+  .demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 14px; flex-wrap: wrap; }
+  .demo-host { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 19px; letter-spacing: -.03em; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 11px; border: 1px solid var(--border); background: var(--card); font: 12px var(--mono); color: var(--dim); }
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; text-align: left; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 20px; min-width: 0; }
+  .c7 { grid-column: span 7; } .c5 { grid-column: span 5; } .c4 { grid-column: span 4; }
+  @media (max-width: 900px) { .c7, .c5, .c4 { grid-column: span 12; } }
+  .label { font-size: 13px; color: var(--dim); letter-spacing: -.01em; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .big { font: 500 40px/1 var(--mono); letter-spacing: -.04em; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 14px; font-weight: 600; color: var(--green); margin-left: 8px; vertical-align: 6px; letter-spacing: -.02em; }
+  .big small.grey { color: var(--dim); }
+  .chart { margin-top: 14px; height: 120px; border-radius: 16px; border: 1px solid var(--border); background: rgba(26,26,29,.5); overflow: hidden; }
+  .chart svg { display: block; width: 100%; height: 100%; }
+  .stack { display: flex; gap: 2px; height: 13px; border-radius: 99px; overflow: hidden; background: var(--muted); margin-top: 14px; }
+  .stack i { display: block; height: 100%; transition: width .7s cubic-bezier(.2,.9,.25,1); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--dim); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .legend b { font: 500 12px var(--mono); color: var(--fg); }
+  .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 3px 8px; font-size: 11px; font-weight: 600; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding: 9px 0; font-size: 13px; }
+  .kv span:first-child { color: var(--dim); }
+  .kv span:last-child { font-family: var(--mono); letter-spacing: -.03em; }
+  .cores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 14px; }
+  .core { background: var(--muted); border-radius: 12px; padding: 9px 10px; }
+  .core b { display: block; font: 500 17px var(--mono); letter-spacing: -.04em; }
+  .core small { font: 11px var(--mono); color: var(--dim); }
+  .meter { height: 4px; border-radius: 99px; background: var(--border); margin-top: 6px; overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 99px; transition: width .7s cubic-bezier(.2,.9,.25,1), background .4s; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; table-layout: fixed; }
+  th { text-align: left; font-weight: 500; color: var(--dim); font-size: 12px; padding-bottom: 6px; }
+  td { border-top: 1px solid var(--border); padding: 8px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  td.r, th.r { text-align: right; font-family: var(--mono); }
+  .demo-note { text-align: center; font-size: 12px; color: var(--dim); margin-top: 12px; }
+
+  /* sections */
+  section { padding: 96px 0 0; }
+  h2 { font-size: clamp(28px, 4vw, 42px); letter-spacing: -.04em; line-height: 1.1; font-weight: 600; margin: 0; }
+  .sub { color: var(--dim); max-width: 620px; margin-top: 12px; font-size: 17px; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 40px; }
+  @media (max-width: 900px) { .features { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .features { grid-template-columns: 1fr; } }
+  .feat { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 22px; }
+  .feat .ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 14px; }
+  .feat .ic svg { width: 19px; height: 19px; }
+  .feat h3 { margin: 0; font-size: 16px; letter-spacing: -.02em; font-weight: 600; }
+  .feat p { margin: 6px 0 0; color: var(--dim); font-size: 14px; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 40px; counter-reset: s; }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr; } }
+  .step { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 22px 22px 22px 70px; }
+  .step::before { counter-increment: s; content: counter(s); position: absolute; left: 22px; top: 22px; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font: 600 14px var(--mono); background: rgba(59,240,140,.12); color: var(--green); }
+  .step h3 { margin: 4px 0 0; font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+  .step p { margin: 6px 0 0; color: var(--dim); font-size: 14px; }
+  code, .kbd { font: 13px var(--mono); background: var(--muted); border: 1px solid var(--border); border-radius: 7px; padding: 1px 6px; color: var(--fg); }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 40px; }
+  @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+  .box { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 24px; }
+  .box h3 { margin: 0 0 10px; font-size: 17px; letter-spacing: -.02em; }
+  .box ul { margin: 0; padding-left: 18px; color: var(--dim); font-size: 14px; }
+  .box li { margin: 6px 0; }
+  .box li b { color: var(--fg); font-weight: 500; }
+  pre { margin: 12px 0 0; padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); font: 13px/1.7 var(--mono); color: var(--fg); overflow-x: auto; }
+  pre .c { color: var(--dim); }
+
+  details { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 0 22px; margin-top: 10px; }
+  details:first-of-type { margin-top: 40px; }
+  summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 500; letter-spacing: -.01em; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font: 20px/1 var(--mono); color: var(--dim); transition: transform .2s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: 0 0 18px; color: var(--dim); font-size: 15px; }
+
+  .final { margin: 96px 0 0; padding: 56px 24px; border-radius: 30px; border: 1px solid var(--border); text-align: center;
+    background: radial-gradient(600px 220px at 50% 0%, rgba(59,240,140,.13), transparent), var(--card); }
+  footer { padding: 40px 0 48px; color: var(--dim); font-size: 13px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#12b863"/><path d="M7 19l5-6 4 4 5-8 4 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+  <symbol id="i-ram" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 19v-3M10 19v-3M14 19v-3M18 19v-3M8 11V9M16 11V9M12 11V9M2 15h20M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.8V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.1a2 2 0 0 0 0-3.8Z"/></symbol>
+  <symbol id="i-gpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="9" cy="12" r="3"/><path d="M15 10h3M15 14h3M6 18v3M18 18v3"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></symbol>
+  <symbol id="i-bat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="7" width="16" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11ZM6 16h.01M10 16h.01"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+</svg>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><svg><use href="#i-logo"/></svg>PC Monitor</a>
+    <ul>
+      <li><a href="#recursos">Recursos</a></li>
+      <li><a href="#como-funciona">Como funciona</a></li>
+      <li><a href="#instalar">Instalar</a></li>
+      <li><a href="#perguntas">Perguntas</a></li>
+    </ul>
+    <a class="btn btn-ghost" style="height:36px;padding:0 14px;font-size:13px" data-link="repo" href="#"><svg><use href="#i-gh"/></svg>GitHub</a>
+  </div>
+</nav>
+
+<header class="hero wrap">
+  <span class="eyebrow"><span class="dot"></span>Windows 10/11 · gratuito · código aberto</span>
+  <h1>Seu PC, <em>ao vivo</em>, na tela de qualquer aparelho.</h1>
+  <p class="lead">CPU, memória RAM, GPU, temperaturas, bateria, discos, rede e processos, atualizados a cada segundo. Abra no celular, no tablet ou em outro computador da mesma rede, sem instalar nada neles.</p>
+  <div class="cta">
+    <a class="btn btn-primary" data-link="msi" href="#"><svg><use href="#i-down"/></svg>Baixar instalador <span class="mono" data-text="version" style="font-weight:500;opacity:.75"></span></a>
+    <a class="btn btn-ghost" data-link="repo" href="#"><svg><use href="#i-gh"/></svg>Ver o código</a>
+  </div>
+  <p class="meta">Instalador MSI · Windows 64 bits · ~20 MB · não precisa de Node.js nem de conta</p>
+
+  <!-- ===== live demo (simulated data) ===== -->
+  <div class="demo" aria-label="Demonstração do painel com dados simulados">
+    <div class="demo-bar">
+      <div class="demo-host"><span class="dot"></span>MEU-PC</div>
+      <div class="pills">
+        <span class="pill">192.168.0.10:5050</span>
+        <span class="pill">ao vivo · 1s</span>
+        <span class="pill">2 conectados</span>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card c7">
+        <div class="label">Processador · uso total</div>
+        <div class="big"><span id="d-cpu">0%</span><small id="d-ghz">0,00 GHz</small></div>
+        <div class="chart"><svg id="d-cpu-chart" preserveAspectRatio="none" viewBox="0 0 600 120"></svg></div>
+      </div>
+      <div class="card c5">
+        <div class="label">Memória RAM <span class="badge" id="d-press">Pressão normal</span></div>
+        <div class="big"><span id="d-ram">0,0 GB</span><small class="grey">/ 16 GB</small></div>
+        <div class="stack" id="d-stack"><i style="background:var(--violet)"></i><i style="background:var(--amber)"></i><i style="background:var(--cyan)"></i><i style="background:var(--dim);opacity:.25"></i></div>
+        <div class="legend" id="d-legend"></div>
+        <div class="kv" style="margin-top:12px"><span>Comprometida</span><span id="d-commit">—</span></div>
+        <div class="kv"><span>Comprimida</span><span id="d-zip">—</span></div>
+        <div class="kv"><span>Módulos</span><span>8 GB + 8 GB · DDR5 4800 MT/s</span></div>
+      </div>
+      <div class="card c4">
+        <div class="label">Núcleos lógicos</div>
+        <div class="cores" id="d-cores"></div>
+      </div>
+      <div class="card c4">
+        <div class="label">GPU</div>
+        <div class="big"><span id="d-gpu">0%</span></div>
+        <div class="chart" style="height:70px"><svg id="d-gpu-chart" preserveAspectRatio="none" viewBox="0 0 600 70"></svg></div>
+        <div class="kv" style="margin-top:12px"><span>Temperatura</span><span id="d-temp">—</span></div>
+        <div class="kv"><span>Rede ↓ / ↑</span><span id="d-net">—</span></div>
+      </div>
+      <div class="card c4">
+        <div class="label">Processos · top RAM</div>
+        <table>
+          <thead><tr><th>Nome</th><th class="r" style="width:56px">CPU</th><th class="r" style="width:72px">RAM</th></tr></thead>
+          <tbody id="d-procs"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <p class="demo-note">Demonstração com dados simulados. O painel real mostra os sensores do seu computador.</p>
+</header>
+
+<main class="wrap">
+
+  <section id="recursos">
+    <h2>Tudo o que o Gerenciador de Tarefas mostra, e mais, longe do PC.</h2>
+    <p class="sub">Acompanhe uma renderização, um jogo, um download pesado ou um PC que esquenta demais, do sofá ou de outra sala.</p>
+    <div class="features">
+      <div class="feat"><div class="ic" style="background:rgba(34,211,238,.12);color:var(--cyan)"><svg><use href="#i-cpu"/></svg></div><h3>CPU por núcleo</h3><p>Uso total e de cada thread, frequência real, utilidade e núcleos estacionados, com histórico dos últimos 90 segundos.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(106,92,255,.14);color:var(--violet)"><svg><use href="#i-ram"/></svg></div><h3>Memória RAM detalhada</h3><p>Em uso, modificada, em espera e livre, memória comprometida e comprimida, paginação e um alerta de pressão quando a RAM está acabando.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(255,61,165,.12);color:var(--pink)"><svg><use href="#i-gpu"/></svg></div><h3>GPU</h3><p>Carga por engine (3D, vídeo, cópia), memória dedicada e compartilhada, driver e resolução da tela.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(255,90,31,.12);color:var(--orange)"><svg><use href="#i-temp"/></svg></div><h3>Temperaturas e coolers</h3><p>Zonas térmicas do Windows e, com o LibreHardwareMonitor, temperatura real de CPU/GPU/SSD, RPM dos coolers e potência.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-bat"/></svg></div><h3>Bateria</h3><p>Carga, watts, tempo restante, saúde, desgaste, ciclos e química, direto do relatório de bateria do Windows.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(255,184,0,.12);color:var(--amber)"><svg><use href="#i-disk"/></svg></div><h3>Discos e rede</h3><p>Espaço por unidade, leitura/escrita, atividade e saúde do SSD; download, upload e velocidade do link.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(139,139,148,.14);color:var(--fg)"><svg><use href="#i-list"/></svg></div><h3>Processos</h3><p>Os programas que mais consomem CPU ou RAM, com alternância entre as duas visões.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(34,211,238,.12);color:var(--cyan)"><svg><use href="#i-phone"/></svg></div><h3>Qualquer aparelho</h3><p>Funciona no navegador do celular, tablet, TV ou outro PC. Tema claro e escuro, vários aparelhos ao mesmo tempo.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-lock"/></svg></div><h3>Privado por padrão</h3><p>Nada sai da sua rede: sem nuvem, sem conta, sem telemetria. A regra de firewall libera só a sub-rede local.</p></div>
+    </div>
+  </section>
+
+  <section id="como-funciona">
+    <h2>Como funciona</h2>
+    <p class="sub">Um programa leve fica na bandeja do Windows lendo os sensores e serve o painel para a sua rede.</p>
+    <div class="steps">
+      <div class="step"><h3>Instale o MSI</h3><p>O instalador coloca o PC Monitor em <code>Program Files</code>, cria os atalhos e a regra de firewall da rede local.</p></div>
+      <div class="step"><h3>Ele roda na bandeja</h3><p>Um ícone perto do relógio mantém o servidor ligado em segundo plano e inicia junto com o Windows (desligável).</p></div>
+      <div class="step"><h3>Abra no navegador</h3><p>No próprio PC, use <code>localhost:5050</code>. Nos outros aparelhos, o endereço da rede, que você copia pelo menu da bandeja.</p></div>
+    </div>
+  </section>
+
+  <section id="instalar">
+    <h2>Instalar</h2>
+    <div class="split">
+      <div class="box">
+        <h3>Instalador (recomendado)</h3>
+        <ul>
+          <li>Baixe o <b>PCMonitor-<span data-text="version"></span>-x64.msi</b> e abra. O Windows pede permissão de administrador uma vez.</li>
+          <li>Ao terminar, o ícone aparece na bandeja. <b>Duplo clique</b> abre o painel.</li>
+          <li>No celular, digite o endereço da rede que aparece em <b>Copiar endereço da rede</b> no menu da bandeja.</li>
+          <li>A rede Wi-Fi precisa estar marcada como <b>Privada</b> no Windows.</li>
+          <li>Versões novas atualizam a anterior automaticamente.</li>
+        </ul>
+        <div class="cta" style="justify-content:flex-start;margin-top:20px">
+          <a class="btn btn-primary" data-link="msi" href="#"><svg><use href="#i-down"/></svg>Baixar MSI</a>
+          <a class="btn btn-ghost" data-link="releases" href="#">Todas as versões</a>
+        </div>
+      </div>
+      <div class="box">
+        <h3>A partir do código</h3>
+        <ul><li>Requer <b>Node.js 20+</b> no Windows.</li></ul>
+<pre><span class="c"># baixar e rodar</span>
+git clone <span data-text="clone"></span>
+cd PC-MONITOR
+npm install
+npm run build
+npm start
+
+<span class="c"># gerar o seu próprio instalador</span>
+npm run msi</pre>
+        <ul style="margin-top:14px">
+          <li>Configuração por variáveis: <code>PORT</code> (5050), <code>HOST</code>, <code>LHM_URL</code>, <code>AGENT_INTERVAL_MS</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="perguntas">
+    <h2>Perguntas frequentes</h2>
+    <details><summary>Meus dados vão para a internet?</summary><p>Não. O servidor roda no seu PC e só responde a aparelhos da sua rede local. Não há conta, nuvem nem coleta de uso. Esta página é só a apresentação do projeto e não recebe nada do seu computador.</p></details>
+    <details><summary>Precisa rodar como administrador?</summary><p>Só na instalação, para gravar em Program Files e criar a regra de firewall. A leitura dos sensores funciona com usuário comum.</p></details>
+    <details><summary>Funciona com Windows em português?</summary><p>Sim. Os contadores de desempenho são lidos pelos nomes em inglês do próprio Windows, então funciona igual em qualquer idioma.</p></details>
+    <details><summary>Por que não aparece a rotação dos coolers?</summary><p>O Windows não expõe RPM de cooler nem a temperatura real do processador sem um driver. Rode o LibreHardwareMonitor como administrador com <i>Options → Remote Web Server</i> ativo e o PC Monitor passa a mostrar coolers, temperaturas e potência automaticamente.</p></details>
+    <details><summary>O celular não abre o endereço. E agora?</summary><p>Confira se os dois aparelhos estão na mesma rede, se o Wi-Fi está marcado como rede Privada no Windows e se a regra de firewall "PC Monitor" existe. Ela é criada pelo instalador; na versão de código, rode <code>liberar-firewall.cmd</code> como administrador.</p></details>
+    <details><summary>Ele deixa o PC mais lento?</summary><p>Quase nada. A coleta leva algumas centenas de milissegundos por segundo em um único processo leve, e o intervalo pode ser aumentado com <code>AGENT_INTERVAL_MS</code>.</p></details>
+  </section>
+
+  <div class="final">
+    <h2>Pronto para ver seu PC por dentro?</h2>
+    <p class="sub" style="margin-left:auto;margin-right:auto">Instale em um minuto e abra no celular.</p>
+    <div class="cta"><a class="btn btn-primary" data-link="msi" href="#"><svg><use href="#i-down"/></svg>Baixar instalador <span class="mono" data-text="version" style="font-weight:500;opacity:.75"></span></a></div>
+  </div>
+
+  <footer>
+    <span>PC Monitor · feito para Windows</span>
+    <span><a data-link="repo" href="#">GitHub</a> · <a data-link="releases" href="#">Versões</a> · <a data-link="issues" href="#">Relatar um problema</a></span>
+  </footer>
+</main>
+
+<script>
+/* ---------- links from the config at the top ---------- */
+(() => {
+  const { repo, version } = window.PCMON;
+  const base = `https://github.com/${repo}`;
+  const links = {
+    repo: base,
+    releases: `${base}/releases`,
+    issues: `${base}/issues`,
+    msi: `${base}/releases/latest/download/PCMonitor-${version}-x64.msi`,
+  };
+  const texts = { version: `v${version}`, clone: `${base}.git` };
+  document.querySelectorAll("[data-link]").forEach((a) => (a.href = links[a.dataset.link]));
+  document.querySelectorAll("[data-text]").forEach((el) => {
+    el.textContent = el.dataset.text === "version" && el.closest("li") ? version : texts[el.dataset.text];
+  });
+})();
+
+/* ---------- simulated live demo ---------- */
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = (id) => document.getElementById(id);
+  const nf = (d) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const n = (v, d = 0) => nf(d).format(v);
+  const gb = (v) => `${n(v, 1)} GB`;
+  const heat = (p) => (p > 70 ? "var(--orange)" : p > 40 ? "var(--amber)" : "var(--green)");
+  const N = 60, TOTAL = 16;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const walk = (v, step, lo, hi) => Math.max(lo, Math.min(hi, v + rnd(-step, step)));
+
+  let cpu = 28, gpu = 14, ram = 9.4, temp = 54;
+  const cpuH = Array.from({ length: N }, () => (cpu = walk(cpu, 7, 6, 92)));
+  const gpuH = Array.from({ length: N }, () => (gpu = walk(gpu, 6, 2, 80)));
+  const cores = Array.from({ length: 8 }, () => rnd(5, 60));
+  const procs = [
+    ["chrome", 3.1, 1.42], ["Code", 1.8, 0.96], ["Teams", 0.9, 0.71], ["explorer", 0.4, 0.33],
+    ["Spotify", 0.6, 0.29], ["MsMpEng", 2.2, 0.27], ["dwm", 1.1, 0.18],
+  ];
+
+  function path(vals, W, H, max) {
+    const P = vals.map((v, i) => [(i / (vals.length - 1)) * W, H - 6 - (v / max) * (H - 18)]);
+    let d = `M${P[0][0]},${P[0][1]}`;
+    for (let i = 0; i < P.length - 1; i++) {
+      const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)], k = 0.18;
+      d += `C${p1[0] + (p2[0] - p0[0]) * k},${p1[1] + (p2[1] - p0[1]) * k} ${p2[0] - (p3[0] - p1[0]) * k},${p2[1] - (p3[1] - p1[1]) * k} ${p2[0]},${p2[1]}`;
+    }
+    return { d, last: P[P.length - 1] };
+  }
+  function chart(svg, vals, W, H, c1, c2, id) {
+    const { d, last } = path(vals, W, H, 100);
+    svg.innerHTML = `<defs>
+        <linearGradient id="${id}l" x1="0" x2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+        <linearGradient id="${id}a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${c2}" stop-opacity=".22"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/></linearGradient>
+      </defs>
+      <path d="${d}L${W},${H}L0,${H}Z" fill="url(#${id}a)"/>
+      <path d="${d}" fill="none" stroke="url(#${id}l)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      <circle cx="${last[0] - 4}" cy="${last[1]}" r="4" fill="${c2}"/>`;
+  }
+
+  const coresEl = $("d-cores");
+  coresEl.innerHTML = cores.map((_, i) => `<div class="core"><small>#${i}</small><b id="c${i}">0%</b><div class="meter"><i id="m${i}"></i></div></div>`).join("");
+  const stackEls = [...$("d-stack").children];
+  const segNames = ["Em uso", "Modificada", "Em espera", "Livre"];
+  const segColors = ["var(--violet)", "var(--amber)", "var(--cyan)", "var(--dim)"];
+
+  function tick() {
+    cpu = walk(cpu, 9, 4, 96); gpu = walk(gpu, 7, 1, 85); ram = walk(ram, 0.25, 6.5, 14.8); temp = walk(temp, 1.5, 42, 82);
+    cpuH.push(cpu); cpuH.shift(); gpuH.push(gpu); gpuH.shift();
+
+    $("d-cpu").textContent = `${n(cpu)}%`;
+    $("d-ghz").textContent = `${n(2.6 + cpu / 100 * 2.1, 2)} GHz`;
+    chart($("d-cpu-chart"), cpuH, 600, 120, "var(--cyan)", "var(--green)", "cc");
+    $("d-gpu").textContent = `${n(gpu)}%`;
+    chart($("d-gpu-chart"), gpuH, 600, 70, "var(--violet)", "var(--pink)", "gg");
+
+    cores.forEach((v, i) => {
+      cores[i] = walk(v, 14, 0, 100) * 0.6 + cpu * 0.4;
+      $(`c${i}`).textContent = `${n(cores[i])}%`;
+      const m = $(`m${i}`); m.style.width = `${cores[i]}%`; m.style.background = heat(cores[i]);
+    });
+
+    const modified = 0.12 + Math.random() * 0.08;
+    const standby = Math.max(0.4, (TOTAL - ram) * 0.62);
+    const inUse = ram - modified;
+    const free = TOTAL - inUse - modified - standby;
+    const segs = [inUse, modified, standby, free];
+    segs.forEach((v, i) => (stackEls[i].style.width = `${(v / TOTAL) * 100}%`));
+    $("d-legend").innerHTML = segs.map((v, i) =>
+      `<span><i style="background:${segColors[i]};${i === 3 ? "opacity:.4" : ""}"></i>${segNames[i]} <b>${gb(v)}</b></span>`).join("");
+    $("d-ram").textContent = gb(ram);
+    const avail = (TOTAL - ram) / TOTAL;
+    const p = avail < 0.08 ? ["Pressão crítica", "var(--orange)"] : avail < 0.15 ? ["Pressão alta", "var(--amber)"] : ["Pressão normal", "var(--green)"];
+    const b = $("d-press"); b.textContent = p[0]; b.style.color = p[1]; b.style.background = `color-mix(in oklab, ${p[1]} 14%, transparent)`;
+    $("d-commit").textContent = `${gb(ram * 1.45)} / ${gb(TOTAL + 8)}`;
+    $("d-zip").textContent = `${n(180 + ram * 22)} MB`;
+
+    $("d-temp").textContent = `${n(temp, 1)} °C`;
+    $("d-net").textContent = `${n(rnd(0.2, 48), 1)} / ${n(rnd(0.1, 6), 1)} Mb/s`;
+
+    procs.forEach((x) => { x[1] = Math.max(0, walk(x[1], 0.8, 0, 12)); x[2] = Math.max(0.05, walk(x[2], 0.03, 0.05, 2)); });
+    $("d-procs").innerHTML = [...procs].sort((a, b) => b[2] - a[2]).slice(0, 6).map(([name, c, m]) =>
+      `<tr><td>${name}</td><td class="r">${n(c, 1)}%</td><td class="r" style="color:var(--dim)">${m >= 1 ? `${n(m, 1)} GB` : `${n(m * 1024)} MB`}</td></tr>`).join("");
+  }
+  tick();
+  if (!reduce) setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

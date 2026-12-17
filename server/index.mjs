@@ -1,0 +1,190 @@
+// PC Monitor server: runs the PowerShell sensor agent, keeps a short history
+// and streams every sample to LAN clients over Server-Sent Events.
+import http from "node:http";
+import os from "node:os";
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const DIST = path.resolve(here, "../dist");
+const PORT = Number(process.env.PORT ?? 5050);
+const HOST = process.env.HOST ?? "0.0.0.0";
+const LHM_URL = process.env.LHM_URL ?? "http://127.0.0.1:8085/data.json";
+const HISTORY = 90;
+
+const state = { static: null, latest: null, history: [], lhm: null, lhmOk: false };
+const clients = new Map(); // res -> { ip, since }
+
+/* ---------------- sensor agent ---------------- */
+
+function startAgent() {
+  const ps = spawn(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(here, "agent.ps1")],
+    { windowsHide: true },
+  );
+  readline.createInterface({ input: ps.stdout }).on("line", (line) => {
+    let msg;
+    try { msg = JSON.parse(line); } catch { return; }
+    if (msg.type === "static") {
+      state.static = msg.data;
+      broadcast("snapshot", snapshot());
+    } else if (msg.type === "tick") onTick(msg.data);
+  });
+  ps.stderr.on("data", (d) => process.stderr.write(`[agent] ${d}`));
+  ps.on("exit", (code) => {
+    console.warn(`[agent] saiu (código ${code}); reiniciando em 2s`);
+    setTimeout(startAgent, 2000);
+  });
+}
+
+function onTick(t) {
+  const now = Date.now();
+  const net = (t.net ?? []).reduce((a, n) => ({ rx: a.rx + n.rx, tx: a.tx + n.tx }), { rx: 0, tx: 0 });
+  const sample = {
+    ...t,
+    at: now,
+    uptime: os.uptime(),
+    hostname: os.hostname(),
+    sensors: state.lhmOk ? state.lhm : null,
+    clients: clients.size,
+  };
+  state.latest = sample;
+  state.history.push({
+    at: now,
+    cpu: t.cpu?.load ?? 0,
+    mhz: t.cpu?.mhz ?? 0,
+    mem: t.memory ? (1 - t.memory.available / t.memory.total) * 100 : 0,
+    commit: t.memory?.commitLimit ? (t.memory.committed / t.memory.commitLimit) * 100 : 0,
+    gpu: t.gpu?.load ?? 0,
+    rx: net.rx,
+    tx: net.tx,
+  });
+  if (state.history.length > HISTORY) state.history.shift();
+  broadcast("tick", sample);
+}
+
+/* ---------------- LibreHardwareMonitor (optional: fans, real temps, power) ---------------- */
+
+const KIND_BY_UNIT = { RPM: "fan", "°C": "temperature", MHz: "clock", W: "power", V: "voltage", "%": "load" };
+
+function flattenLhm(node, trail = [], out = []) {
+  for (const child of node.Children ?? []) {
+    const m = typeof child.Value === "string" && child.Value.match(/^(-?[\d.,]+)\s*(.+)$/);
+    if (m && !child.Children?.length) {
+      const unit = m[2].trim();
+      const kind = (child.Type ?? "").toLowerCase() || KIND_BY_UNIT[unit];
+      if (kind) {
+        out.push({
+          hardware: trail[1] ?? trail[0] ?? "",
+          group: trail[trail.length - 1] ?? "",
+          name: child.Text,
+          value: Number(m[1].replace(",", ".")),
+          unit,
+          kind,
+        });
+      }
+    } else {
+      flattenLhm(child, [...trail, child.Text], out);
+    }
+  }
+  return out;
+}
+
+async function pollLhm() {
+  try {
+    const res = await fetch(LHM_URL, { signal: AbortSignal.timeout(800) });
+    state.lhm = flattenLhm(await res.json());
+    state.lhmOk = true;
+  } catch {
+    state.lhmOk = false;
+  }
+}
+
+/* ---------------- http ---------------- */
+
+// Private ranges only, home-LAN style first (192.168 > 10 > 172.16/12); physical adapters before virtual ones.
+function lanRank(a) {
+  const [o1, o2] = a.address.split(".").map(Number);
+  const range = o1 === 192 && o2 === 168 ? 0 : o1 === 10 ? 1 : o1 === 172 && o2 >= 16 && o2 <= 31 ? 2 : -1;
+  if (range < 0) return -1;
+  return range * 2 + (/wi-?fi|wlan|ethernet|eth\d|en\d/i.test(a.name) ? 0 : 1);
+}
+
+function lanAddresses() {
+  return Object.entries(os.networkInterfaces())
+    .flatMap(([name, list]) => (list ?? []).map((a) => ({ name, ...a })))
+    .filter((a) => a.family === "IPv4" && !a.internal && lanRank(a) >= 0)
+    .sort((a, b) => lanRank(a) - lanRank(b))
+    .map((a) => ({ name: a.name, address: a.address, url: `http://${a.address}:${PORT}` }));
+}
+
+function snapshot() {
+  return {
+    static: state.static,
+    latest: state.latest,
+    history: state.history,
+    lan: lanAddresses(),
+    lhm: { url: LHM_URL, connected: state.lhmOk },
+  };
+}
+
+function broadcast(event, data) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of clients.keys()) res.write(payload);
+}
+
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".ico": "image/x-icon", ".png": "image/png", ".woff2": "font/woff2" };
+
+function serveStatic(req, res) {
+  const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  let file = path.join(DIST, url);
+  if (!file.startsWith(DIST)) return res.writeHead(403).end();
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, "index.html");
+  if (!fs.existsSync(file)) {
+    res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
+    return res.end("Frontend não compilado. Rode: npm run build");
+  }
+  res.writeHead(200, {
+    "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
+    "cache-control": file.includes(`${path.sep}assets${path.sep}`) ? "public, max-age=31536000, immutable" : "no-cache",
+  });
+  fs.createReadStream(file).pipe(res);
+}
+
+const server = http.createServer((req, res) => {
+  const { pathname } = new URL(req.url, "http://x");
+  res.setHeader("access-control-allow-origin", "*");
+
+  if (pathname === "/api/snapshot") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(snapshot()));
+  }
+
+  if (pathname === "/api/stream") {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+    res.write(`retry: 2000\nevent: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
+    clients.set(res, { ip: req.socket.remoteAddress?.replace("::ffff:", ""), since: Date.now() });
+    req.on("close", () => clients.delete(res));
+    return;
+  }
+
+  if (req.method !== "GET") return res.writeHead(405).end();
+  serveStatic(req, res);
+});
+
+// Keeps proxies and idle connections from dropping the stream.
+setInterval(() => { for (const res of clients.keys()) res.write(": ping\n\n"); }, 15000);
+setInterval(pollLhm, 2000);
+pollLhm();
+startAgent();
+
+server.listen(PORT, HOST, () => {
+  console.log(`\n  PC Monitor rodando em:`);
+  console.log(`  - local:  http://localhost:${PORT}`);
+  for (const a of lanAddresses()) console.log(`  - rede:   ${a.url}   (${a.name})`);
+  console.log(`\n  Coolers/temperaturas extras: LibreHardwareMonitor em ${LHM_URL} (opcional)\n`);
+});

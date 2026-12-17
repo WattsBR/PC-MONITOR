@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.965 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.915 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+
+  /* chart accents */
+  --c-green: #12b863;
+  --c-cyan: #0891b2;
+  --c-violet: #4f46e5;
+  --c-amber: #d97706;
+  --c-pink: #db2777;
+  --c-orange: #ea580c;
+}
+
+.dark {
+  --background: #0a0a0b;
+  --foreground: #f4f4f5;
+  --card: #121214;
+  --card-foreground: #f4f4f5;
+  --popover: #18181b;
+  --popover-foreground: #f4f4f5;
+  --primary: #f4f4f5;
+  --primary-foreground: #121214;
+  --secondary: #1a1a1d;
+  --secondary-foreground: #f4f4f5;
+  --muted: #1a1a1d;
+  --muted-foreground: #8b8b94;
+  --accent: #1a1a1d;
+  --accent-foreground: #f4f4f5;
+  --destructive: #f87171;
+  --border: #26262a;
+  --input: #26262a;
+  --ring: #52525b;
+
+  --c-green: #3bf08c;
+  --c-cyan: #22d3ee;
+  --c-violet: #6a5cff;
+  --c-amber: #ffb800;
+  --c-pink: #ff3da5;
+  --c-orange: #ff5a1f;
+}
+
+@theme inline {
+  --font-sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-c-green: var(--c-green);
+  --color-c-cyan: var(--c-cyan);
+  --color-c-violet: var(--c-violet);
+  --color-c-amber: var(--c-amber);
+  --color-c-pink: var(--c-pink);
+  --color-c-orange: var(--c-orange);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { background: var(--background); }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 6%, transparent) 0 1px, transparent 1.4px);
+    background-size: 20px 13px;
+    background-position: -6px -1px;
+  }
+  .tnum { font-variant-numeric: tabular-nums; }
+}
