@@ -42,9 +42,31 @@ export type Tick = {
   processCount: number;
   powerPlan: string | null;
   sensors: Sensor[] | null;
+  ping: Ping | null;
+  quotas: { claude: Quota; codex: Quota } | null;
 };
 
-export type HistoryPoint = { at: number; cpu: number; mhz: number; mem: number; commit: number; gpu: number; rx: number; tx: number };
+export type Ping = { target: string; ms: number | null; avg: number | null; jitter: number; loss: number };
+
+export type QuotaWindow = { id: string; label: string; used: number; resetsAt: number | null; windowMin: number | null };
+
+export type Quota = {
+  status: "loading" | "ok" | "no-login" | "expired" | "error";
+  plan?: string | null;
+  windows?: QuotaWindow[];
+  spend?: { used: number; usedCredits: number | null; limit: number | null } | null;
+  credits?: string | null;
+  limitReached?: boolean;
+  updatedAt?: number;
+  fromLog?: boolean;
+  error?: string;
+};
+
+export type Me = { local: boolean; paired: boolean; device: string | null; version: string; pairing: boolean };
+
+export type Device = { id: string; name: string; created: number; lastSeen: number; ip: string; online: boolean };
+
+export type HistoryPoint = { at: number; cpu: number; mhz: number; mem: number; commit: number; gpu: number; rx: number; tx: number; ping: number | null };
 
 export type Snapshot = {
   static: StaticInfo | null;

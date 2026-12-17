@@ -1,12 +1,14 @@
 import * as React from "react";
 import {
   ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryMedium, Cpu, Fan, HardDrive, Moon,
-  MemoryStick, Plug, RefreshCw, Sun, Thermometer, Users, Wifi, WifiOff,
+  Maximize2, MemoryStick, Plug, QrCode, RefreshCw, Sun, Thermometer, Unlink, Users, Wifi, WifiOff,
 } from "lucide-react";
 import { BigValue, Card, CardHeader, CardLabel, KV, Pill } from "@/components/ui/card";
 import { AreaChart, CountUp, Meter, MirrorWave, Ring, heat, tempColor, useTip } from "@/components/ui/charts";
 import { bits, bytes, clamp, cn, duration, num, rate } from "@/lib/utils";
-import type { Sensor, Snapshot, StaticInfo, Tick } from "@/types";
+import { QuotasCard } from "@/components/ui/quotas";
+import { api } from "@/lib/api";
+import type { Me, Sensor, Snapshot, StaticInfo, Tick } from "@/types";
 
 const pct = (v: number) => `${num(v, 0)}%`;
 const ghz = (mhz: number) => `${num(mhz / 1000, 2)} GHz`;
@@ -31,7 +33,27 @@ function useTheme() {
   return { dark, toggle };
 }
 
-function Header({ snap, t, connected }: { snap: Snapshot; t: Tick; connected: boolean }) {
+const iconBtn =
+  "inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Remote devices can unpair themselves; two clicks so a stray tap doesn't lock the phone out. */
+function ForgetButton() {
+  const [armed, setArmed] = React.useState(false);
+  React.useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
+  return (
+    <button
+      type="button"
+      className={cn(iconBtn, armed && "border-destructive/50 text-destructive")}
+      onClick={() => (armed ? api.forget().finally(() => location.reload()) : setArmed(true))}
+      title="Remove o pareamento deste aparelho"
+    >
+      <Unlink className="size-3.5" />
+      {armed ? "Confirmar" : "Desparear"}
+    </button>
+  );
+}
+
+function Header({ snap, t, connected, me, onDesk, onPair }: { snap: Snapshot; t: Tick; connected: boolean; me: Me; onDesk: () => void; onPair: () => void }) {
   const s = snap.static;
   const { dark, toggle } = useTheme();
   const lan = snap.lan[0];
@@ -64,6 +86,18 @@ function Header({ snap, t, connected }: { snap: Snapshot; t: Tick; connected: bo
           <Users className="size-3.5 text-muted-foreground" />
           {t.clients} {t.clients === 1 ? "conectado" : "conectados"}
         </Pill>
+        {me.local ? (
+          <button type="button" className={cn(iconBtn, "text-foreground")} onClick={onPair}>
+            <QrCode className="size-3.5 text-c-green" />
+            Parear aparelho
+          </button>
+        ) : (
+          <ForgetButton />
+        )}
+        <button type="button" className={iconBtn} onClick={onDesk} title="Tela cheia, compacta, ideal para um celular fixo na mesa">
+          <Maximize2 className="size-3.5" />
+          Modo painel
+        </button>
         <button
           type="button"
           onClick={toggle}
@@ -512,6 +546,20 @@ function NetworkCard({ t, history, lan, className }: { t: Tick; history: Snapsho
           </div>
         ))}
       </div>
+      {t.ping && (
+        <div
+          className="flex items-baseline justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground"
+          title={`Tempo para abrir uma conexão com ${t.ping.target} · jitter ${num(t.ping.jitter, 0)} ms`}
+        >
+          <span>Latência</span>
+          <span className="whitespace-nowrap font-mono tnum">
+            <b className="text-[13px] font-medium" style={{ color: t.ping.ms == null ? "var(--c-orange)" : t.ping.ms > 150 ? "var(--c-amber)" : "var(--foreground)" }}>
+              {t.ping.ms == null ? "sem resposta" : `${num(t.ping.ms, 0)} ms`}
+            </b>
+            {" · "}perda {num(t.ping.loss, 0)}%
+          </span>
+        </div>
+      )}
       <MirrorWave
         up={history.map((h) => h.rx)}
         down={history.map((h) => h.tx)}
@@ -585,14 +633,14 @@ function ProcessesCard({ t, className }: { t: Tick; className?: string }) {
 
 /* ---------------- system strip ---------------- */
 
-function SystemStrip({ s, t, snap, className }: { s: StaticInfo | null; t: Tick; snap: Snapshot; className?: string }) {
+function SystemStrip({ s, t, snap, version, className }: { s: StaticInfo | null; t: Tick; snap: Snapshot; version: string; className?: string }) {
   const items = [
     ["Fabricante", s ? `${s.system.manufacturer} ${s.system.model}` : "—"],
     ["BIOS", s?.system.bios ?? "—"],
     ["Sistema", s ? `${s.os.version} · ${s.os.arch}` : "—"],
     ["Último boot", s ? new Date(s.os.boot).toLocaleString("pt-BR") : "—"],
     ["Socket", s?.cpu.socket ?? "—"],
-    ["Amostragem", `${t.sampleMs} ms`],
+    ["Amostragem", `${t.sampleMs} ms · PC Monitor ${version}`],
     ["LibreHardwareMonitor", snap.lhm.connected ? "conectado" : "não detectado"],
     ["Endereços", snap.lan.map((a) => a.address).join(", ") || "—"],
   ];
@@ -610,7 +658,7 @@ function SystemStrip({ s, t, snap, className }: { s: StaticInfo | null; t: Tick;
 
 /* ---------------- the bento ---------------- */
 
-export function SystemBento({ snap, connected }: { snap: Snapshot; connected: boolean }) {
+export function SystemBento({ snap, connected, me, onDesk, onPair }: { snap: Snapshot; connected: boolean; me: Me; onDesk: () => void; onPair: () => void }) {
   const t = snap.latest!;
   const s = snap.static;
   const [shown, setShown] = React.useState(false);
@@ -619,7 +667,7 @@ export function SystemBento({ snap, connected }: { snap: Snapshot; connected: bo
 
   return (
     <div className="mx-auto w-full max-w-[1440px]">
-      <Header snap={snap} t={t} connected={connected} />
+      <Header snap={snap} t={t} connected={connected} me={me} onDesk={onDesk} onPair={onPair} />
       <div className="mt-4 grid grid-cols-12 gap-4">
         <CpuCard s={s} t={t} history={snap.history} className={cn("col-span-12 lg:col-span-7", e(0))} />
         <MemoryCard s={s} t={t} history={snap.history} className={cn("col-span-12 lg:col-span-5", e(1))} />
@@ -632,7 +680,8 @@ export function SystemBento({ snap, connected }: { snap: Snapshot; connected: bo
           <NetworkCard t={t} history={snap.history} lan={snap.lan} className="flex-1" />
         </div>
         <ProcessesCard t={t} className={cn("col-span-12 md:col-span-6 xl:col-span-4", e(2))} />
-        <SystemStrip s={s} t={t} snap={snap} className={cn("col-span-12", e(3))} />
+        <QuotasCard t={t} className={cn("col-span-12", e(3))} />
+        <SystemStrip s={s} t={t} snap={snap} version={me.version} className={cn("col-span-12", e(4))} />
       </div>
     </div>
   );

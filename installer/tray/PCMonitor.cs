@@ -35,6 +35,12 @@ static class Program
     {
         try { Process.Start(LocalUrl); } catch { }
     }
+
+    /// <summary>Opens the dashboard with the pairing dialog (QR code + code) already showing.</summary>
+    public static void OpenPairing()
+    {
+        try { Process.Start(LocalUrl + "/#parear"); } catch { }
+    }
 }
 
 sealed class TrayContext : ApplicationContext
@@ -69,6 +75,7 @@ sealed class TrayContext : ApplicationContext
         autostartItem = new ToolStripMenuItem("Iniciar com o Windows", null, delegate { SetAutostart(!autostartItem.Checked); });
         menu.Items.AddRange(new ToolStripItem[] {
             open,
+            new ToolStripMenuItem("Parear celular ou tablet…", null, delegate { Program.OpenPairing(); }),
             copyItem,
             new ToolStripSeparator(),
             autostartItem,

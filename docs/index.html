@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <script>
   /* ===== Configuração: troque aqui se o repositório ou a versão mudarem ===== */
-  window.PCMON = { repo: "WattsBR/PC-MONITOR", version: "1.1.0" };
+  window.PCMON = { repo: "WattsBR/PC-MONITOR", version: "1.2.0" };
 </script>
 <style>
   :root {
@@ -173,6 +173,8 @@
   <symbol id="i-net" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7M21 17v4"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
 </svg>
 
@@ -190,9 +192,9 @@
 </nav>
 
 <header class="hero wrap">
-  <span class="eyebrow"><span class="dot"></span>Windows 10/11 · gratuito · código aberto</span>
+  <span class="eyebrow"><span class="dot"></span>Novo na 1.2 · pareamento por QR · modo painel · cotas de IA</span>
   <h1>Seu PC, <em>ao vivo</em>, na tela de qualquer aparelho.</h1>
-  <p class="lead">CPU, memória RAM, GPU, temperaturas, bateria, discos, rede e processos, atualizados a cada segundo. Abra no celular, no tablet ou em outro computador da mesma rede, sem instalar nada neles.</p>
+  <p class="lead">CPU, memória RAM, GPU, temperaturas, bateria, discos, rede, processos e suas cotas do Claude e do Codex, atualizados a cada segundo. Pareie o celular com um QR code e use como painel fixo na mesa, sem instalar nada nele.</p>
   <div class="cta">
     <a class="btn btn-primary" data-link="msi" href="#"><svg><use href="#i-down"/></svg>Baixar instalador <span class="mono" data-text="version" style="font-weight:500;opacity:.75"></span></a>
     <a class="btn btn-ghost" data-link="repo" href="#"><svg><use href="#i-gh"/></svg>Ver o código</a>
@@ -236,11 +238,8 @@
         <div class="kv"><span>Rede ↓ / ↑</span><span id="d-net">—</span></div>
       </div>
       <div class="card c4">
-        <div class="label">Processos · top RAM</div>
-        <table>
-          <thead><tr><th>Nome</th><th class="r" style="width:56px">CPU</th><th class="r" style="width:72px">RAM</th></tr></thead>
-          <tbody id="d-procs"></tbody>
-        </table>
+        <div class="label">Cotas de IA <span class="badge" style="color:var(--violet);background:rgba(106,92,255,.14)">MAX</span></div>
+        <div id="d-quotas"></div>
       </div>
     </div>
   </div>
@@ -258,10 +257,13 @@
       <div class="feat"><div class="ic" style="background:rgba(255,61,165,.12);color:var(--pink)"><svg><use href="#i-gpu"/></svg></div><h3>GPU</h3><p>Carga por engine (3D, vídeo, cópia), memória dedicada e compartilhada, driver e resolução da tela.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(255,90,31,.12);color:var(--orange)"><svg><use href="#i-temp"/></svg></div><h3>Temperaturas e coolers</h3><p>Zonas térmicas do Windows e, com o LibreHardwareMonitor, temperatura real de CPU/GPU/SSD, RPM dos coolers e potência.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-bat"/></svg></div><h3>Bateria</h3><p>Carga, watts, tempo restante, saúde, desgaste, ciclos e química, direto do relatório de bateria do Windows.</p></div>
-      <div class="feat"><div class="ic" style="background:rgba(255,184,0,.12);color:var(--amber)"><svg><use href="#i-disk"/></svg></div><h3>Discos e rede</h3><p>Espaço por unidade, leitura/escrita, atividade e saúde do SSD; download, upload e velocidade do link.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(255,184,0,.12);color:var(--amber)"><svg><use href="#i-disk"/></svg></div><h3>Discos e rede</h3><p>Espaço por unidade, leitura/escrita e saúde do SSD; download, upload, latência de internet e perda de pacotes.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(106,92,255,.14);color:var(--violet)"><svg><use href="#i-spark"/></svg></div><h3>Cotas de IA</h3><p>Quanto você já usou do Claude (Pro/Max) e do Codex na janela de 5 horas e na semana, quando renova e se o ritmo vai estourar antes disso.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(34,211,238,.12);color:var(--cyan)"><svg><use href="#i-phone"/></svg></div><h3>Modo painel de mesa</h3><p>Tela cheia compacta para um celular ou tablet velho fixo na mesa, com relógio. Pode ser adicionado à tela inicial.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-qr"/></svg></div><h3>Pareamento por QR code</h3><p>Só aparelhos que você autorizou veem o painel. Aponte a câmera para o QR no PC e pronto; revogue quando quiser.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(139,139,148,.14);color:var(--fg)"><svg><use href="#i-list"/></svg></div><h3>Processos</h3><p>Os programas que mais consomem CPU ou RAM, com alternância entre as duas visões.</p></div>
-      <div class="feat"><div class="ic" style="background:rgba(34,211,238,.12);color:var(--cyan)"><svg><use href="#i-phone"/></svg></div><h3>Qualquer aparelho</h3><p>Funciona no navegador do celular, tablet, TV ou outro PC. Tema claro e escuro, vários aparelhos ao mesmo tempo.</p></div>
-      <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-lock"/></svg></div><h3>Privado por padrão</h3><p>Nada sai da sua rede: sem nuvem, sem conta, sem telemetria. A regra de firewall libera só a sub-rede local.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-lock"/></svg></div><h3>Privado por padrão</h3><p>Sem nuvem, sem conta, sem telemetria. O painel fica na sua rede e a regra de firewall libera só a sub-rede local.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(255,61,165,.12);color:var(--pink)"><svg><use href="#i-net"/></svg></div><h3>Vários aparelhos</h3><p>Celular, tablet, TV ou outro PC ao mesmo tempo, cada um com tema claro ou escuro. O PC mostra quem está conectado.</p></div>
     </div>
   </section>
 
@@ -271,7 +273,7 @@
     <div class="steps">
       <div class="step"><h3>Instale o MSI</h3><p>O instalador coloca o PC Monitor em <code>Program Files</code>, cria os atalhos e a regra de firewall da rede local.</p></div>
       <div class="step"><h3>Ele roda na bandeja</h3><p>Um ícone perto do relógio mantém o servidor ligado em segundo plano e inicia junto com o Windows (desligável).</p></div>
-      <div class="step"><h3>Abra no navegador</h3><p>No próprio PC, use <code>localhost:5050</code>. Nos outros aparelhos, o endereço da rede, que você copia pelo menu da bandeja.</p></div>
+      <div class="step"><h3>Pareie o celular</h3><p>No PC, clique em <b>Parear aparelho</b> e leia o QR code com a câmera do celular. No próprio PC, o painel abre direto em <code>localhost:5050</code>.</p></div>
     </div>
   </section>
 
@@ -283,7 +285,8 @@
         <ul>
           <li>Baixe o <b>PCMonitor-<span data-text="version"></span>-x64.msi</b> e abra. O Windows pede permissão de administrador uma vez.</li>
           <li>Ao terminar, o ícone aparece na bandeja. <b>Duplo clique</b> abre o painel.</li>
-          <li>No celular, digite o endereço da rede que aparece em <b>Copiar endereço da rede</b> no menu da bandeja.</li>
+          <li>No celular, use <b>Parear celular ou tablet…</b> no menu da bandeja e leia o QR code com a câmera.</li>
+          <li>Para um painel fixo, toque em <b>Modo painel</b> e adicione à tela inicial.</li>
           <li>A rede Wi-Fi precisa estar marcada como <b>Privada</b> no Windows.</li>
           <li>Versões novas atualizam a anterior automaticamente.</li>
         </ul>
@@ -313,7 +316,9 @@ npm run msi</pre>
 
   <section id="perguntas">
     <h2>Perguntas frequentes</h2>
-    <details><summary>Meus dados vão para a internet?</summary><p>Não. O servidor roda no seu PC e só responde a aparelhos da sua rede local. Não há conta, nuvem nem coleta de uso. Esta página é só a apresentação do projeto e não recebe nada do seu computador.</p></details>
+    <details><summary>Meus dados vão para a internet?</summary><p>Não. O servidor roda no seu PC e só responde a aparelhos da sua rede que você pareou. Não há conta, nuvem nem coleta de uso. As únicas conexões de saída são a consulta da sua cota à Anthropic (com o login do Claude Code, se você o usa) e a medição de latência. Esta página é só a apresentação do projeto e não recebe nada do seu computador.</p></details>
+    <details><summary>Como as cotas de IA são lidas?</summary><p>Claude: o PC Monitor usa o login que o Claude Code já guarda no seu PC para consultar o uso na Anthropic a cada 3 minutos; o token é só lido, nunca enviado a outro lugar. Codex: lido dos registros locais que o Codex CLI grava, sem internet, e atualizado sempre que você usa o Codex. A marca em cada barra mostra o ritmo uniforme até a renovação.</p></details>
+    <details><summary>Qualquer pessoa no meu Wi-Fi pode ver o painel?</summary><p>Não. Desde a versão 1.2, cada aparelho precisa ser pareado com um código de 6 dígitos que aparece no PC, vale 5 minutos e só funciona uma vez. Você vê e revoga os aparelhos pareados no próprio painel.</p></details>
     <details><summary>Precisa rodar como administrador?</summary><p>Só na instalação, para gravar em Program Files e criar a regra de firewall. A leitura dos sensores funciona com usuário comum.</p></details>
     <details><summary>Funciona com Windows em português?</summary><p>Sim. Os contadores de desempenho são lidos pelos nomes em inglês do próprio Windows, então funciona igual em qualquer idioma.</p></details>
     <details><summary>Por que não aparece a rotação dos coolers?</summary><p>O Windows não expõe RPM de cooler nem a temperatura real do processador sem um driver. Rode o LibreHardwareMonitor como administrador com <i>Options → Remote Web Server</i> ativo e o PC Monitor passa a mostrar coolers, temperaturas e potência automaticamente.</p></details>
@@ -367,10 +372,7 @@ npm run msi</pre>
   const cpuH = Array.from({ length: N }, () => (cpu = walk(cpu, 7, 6, 92)));
   const gpuH = Array.from({ length: N }, () => (gpu = walk(gpu, 6, 2, 80)));
   const cores = Array.from({ length: 8 }, () => rnd(5, 60));
-  const procs = [
-    ["chrome", 3.1, 1.42], ["Code", 1.8, 0.96], ["Teams", 0.9, 0.71], ["explorer", 0.4, 0.33],
-    ["Spotify", 0.6, 0.29], ["MsMpEng", 2.2, 0.27], ["dwm", 1.1, 0.18],
-  ];
+  const quota = [["Claude · sessão (5 h)", 34, 52, "2h 24m"], ["Claude · semanal", 61, 48, "3d 05h"], ["Codex · semanal", 22, 30, "4d 19h"]];
 
   function path(vals, W, H, max) {
     const P = vals.map((v, i) => [(i / (vals.length - 1)) * W, H - 6 - (v / max) * (H - 18)]);
@@ -429,12 +431,20 @@ npm run msi</pre>
     $("d-commit").textContent = `${gb(ram * 1.45)} / ${gb(TOTAL + 8)}`;
     $("d-zip").textContent = `${n(180 + ram * 22)} MB`;
 
+    quota.forEach((q) => { q[1] = Math.min(99, q[1] + Math.random() * 0.15); });
+    $("d-quotas").innerHTML = quota.map(([name, used, pace, reset]) => `
+      <div style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--dim)">${name}</span><b class="mono" style="font-weight:500">${n(used)}%</b></div>
+        <div style="position:relative;height:8px;border-radius:99px;background:var(--muted);margin-top:6px">
+          <i style="display:block;height:100%;border-radius:99px;width:${used}%;background:${used >= 80 ? "var(--amber)" : "var(--violet)"};transition:width .7s"></i>
+          <i style="position:absolute;top:-3px;left:${pace}%;width:2px;height:14px;border-radius:2px;background:var(--fg);opacity:.7"></i>
+        </div>
+        <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:5px"><span>renova em ${reset}</span><span style="color:${used > pace + 10 ? "var(--amber)" : "var(--green)"}">${used > pace + 10 ? "acima do ritmo" : "no ritmo"}</span></div>
+      </div>`).join("");
+
     $("d-temp").textContent = `${n(temp, 1)} °C`;
     $("d-net").textContent = `${n(rnd(0.2, 48), 1)} / ${n(rnd(0.1, 6), 1)} Mb/s`;
 
-    procs.forEach((x) => { x[1] = Math.max(0, walk(x[1], 0.8, 0, 12)); x[2] = Math.max(0.05, walk(x[2], 0.03, 0.05, 2)); });
-    $("d-procs").innerHTML = [...procs].sort((a, b) => b[2] - a[2]).slice(0, 6).map(([name, c, m]) =>
-      `<tr><td>${name}</td><td class="r">${n(c, 1)}%</td><td class="r" style="color:var(--dim)">${m >= 1 ? `${n(m, 1)} GB` : `${n(m * 1024)} MB`}</td></tr>`).join("");
   }
   tick();
   if (!reduce) setInterval(tick, 1000);

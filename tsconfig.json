@@ -9,6 +9,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "allowSyntheticDefaultImports": true,
     "allowImportingTsExtensions": true,
     "types": ["node"],
     "baseUrl": ".",

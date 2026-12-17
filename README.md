@@ -6,13 +6,42 @@ Painel em tempo real dos recursos deste PC, acessível por qualquer aparelho da 
 
 ## Download
 
-Baixe o instalador **[PCMonitor-1.1.0-x64.msi](https://github.com/WattsBR/PC-MONITOR/releases/latest/download/PCMonitor-1.1.0-x64.msi)**
+Baixe o instalador **[PCMonitor-1.2.0-x64.msi](https://github.com/WattsBR/PC-MONITOR/releases/latest/download/PCMonitor-1.2.0-x64.msi)**
 (Windows 10/11 64 bits, ~20 MB; não precisa de Node.js). Todas as versões ficam em [Releases](https://github.com/WattsBR/PC-MONITOR/releases).
 
 1. Abra o `.msi` e confirme a permissão de administrador (só na instalação).
 2. O ícone do PC Monitor aparece na bandeja do Windows; duplo clique abre o painel.
-3. Em outro aparelho da mesma rede, abra o endereço mostrado em *Copiar endereço da rede* no menu da bandeja
-   (a rede Wi-Fi precisa estar marcada como **Privada** no Windows).
+3. Para usar no celular, clique em **Parear celular ou tablet…** no menu da bandeja (ou em *Parear aparelho* no painel)
+   e leia o QR code com a câmera. A rede Wi-Fi precisa estar marcada como **Privada** no Windows.
+
+## Pareamento e privacidade
+
+No próprio PC (`localhost`) o painel abre direto. **Qualquer outro aparelho precisa ser pareado uma vez**: o PC mostra
+um QR code e um código de 6 dígitos que vale por 5 minutos e só pode ser usado uma vez (5 tentativas erradas o anulam).
+O aparelho recebe uma chave aleatória guardada num cookie `HttpOnly`; o PC guarda só o hash dela.
+Os aparelhos pareados aparecem no diálogo *Parear aparelho*, de onde podem ser revogados; um aparelho também pode se
+desparear pelo botão *Desparear*.
+
+O servidor também recusa pedidos que cheguem a `localhost` com outro nome de host (proteção contra *DNS rebinding*)
+e ações vindas de outros sites (checagem de `Origin` e `Content-Type`).
+
+## Modo painel
+
+O botão **Modo painel** mostra uma tela compacta em tela cheia, pensada para um celular ou tablet fixo na mesa:
+CPU, RAM, GPU, temperatura, rede, latência, bateria e cotas de IA, com relógio. A escolha fica salva no aparelho.
+O painel pode ser adicionado à tela inicial (manifesto PWA). Manter a tela acesa automaticamente só funciona em
+conexão segura (no próprio PC); no celular, aumente o tempo de tela do aparelho.
+
+## Cotas de IA
+
+| Serviço | De onde vem | Atualização |
+| --- | --- | --- |
+| **Claude** (Pro/Max) | login do Claude Code em `~/.claude/.credentials.json`, consultando `api.anthropic.com/api/oauth/usage` (o mesmo endpoint do `/usage`) | a cada 3 min |
+| **Codex** (ChatGPT Plus/Pro) | último `rate_limits` gravado pelo Codex CLI em `~/.codex/sessions` — sem rede | quando você usa o Codex |
+
+O token do Claude é só lido: nunca é renovado, gravado ou enviado a outro lugar além da Anthropic. Se o login expirar,
+use o Claude Code uma vez para renová-lo. O endpoint não é documentado e pode mudar. A marca em cada barra é o
+**ritmo uniforme** (quanto já teria sido usado se o consumo fosse constante até a renovação).
 
 ## Rodar
 
@@ -61,6 +90,8 @@ Log do servidor: `%LOCALAPPDATA%\PC Monitor\server.log`. Instalação silenciosa
 | Discos: uso, leitura/escrita, atividade, modelo e saúde | PDH `PhysicalDisk`, `MSFT_PhysicalDisk` |
 | Rede: download/upload, velocidade do link | PDH `Network Interface` |
 | Processos: top por CPU ou por RAM privada (alternável no cartão) | PDH `Process V2` |
+| Latência de internet, jitter e perda | conexão TCP a `1.1.1.1:443` a cada 3 s |
+| Cotas de IA (Claude, Codex) | veja [Cotas de IA](#cotas-de-ia) |
 
 Tudo funciona sem administrador e em Windows de qualquer idioma (contadores em inglês via `PdhAddEnglishCounter`).
 
@@ -76,12 +107,18 @@ Em notebooks, a leitura dos fans depende do suporte do LibreHardwareMonitor ao c
 
 ## Configuração
 
-Variáveis de ambiente: `PORT` (5050), `HOST` (0.0.0.0), `LHM_URL`, `AGENT_INTERVAL_MS` (1000).
+Variáveis de ambiente: `PORT` (5050), `HOST` (0.0.0.0), `LHM_URL`, `AGENT_INTERVAL_MS` (1000),
+`PING_HOST` (1.1.1.1), `PING_PORT` (443), `PCMON_DATA` (`%LOCALAPPDATA%\PC Monitor`: aparelhos pareados e cache das cotas),
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`.
 
 ## Estrutura
 
 ```
 server/index.mjs        servidor HTTP + SSE (/api/stream, /api/snapshot), sem dependências
+server/auth.mjs         pareamento de aparelhos (código + cookie), checagens de origem
+server/quotas.mjs       cotas de IA (Claude via OAuth do Claude Code, Codex via logs locais)
+server/ping.mjs         latência TCP
 server/agent.ps1        coletor de sensores (uma linha JSON por amostra)
+public/                 manifesto PWA, ícones e service worker
 src/components/ui/      card, gráficos SVG e o painel (system-bento.tsx)
 ```

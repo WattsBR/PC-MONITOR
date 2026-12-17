@@ -1,5 +1,5 @@
 // PC Monitor server: runs the PowerShell sensor agent, keeps a short history
-// and streams every sample to LAN clients over Server-Sent Events.
+// and streams every sample over Server-Sent Events to this PC and to paired LAN devices.
 import http from "node:http";
 import os from "node:os";
 import fs from "node:fs";
@@ -7,6 +7,9 @@ import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createAuth } from "./auth.mjs";
+import { startQuotas } from "./quotas.mjs";
+import { startPing } from "./ping.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dist");
@@ -14,9 +17,20 @@ const PORT = Number(process.env.PORT ?? 5050);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const LHM_URL = process.env.LHM_URL ?? "http://127.0.0.1:8085/data.json";
 const HISTORY = 90;
+const DATA_DIR = process.env.PCMON_DATA ?? path.join(process.env.LOCALAPPDATA ?? os.homedir(), "PC Monitor");
+const VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(path.resolve(here, "../package.json"), "utf8")).version; } catch { return "?"; }
+})();
+
+const auth = createAuth(DATA_DIR);
+const quotas = startQuotas(DATA_DIR, () => {});
+const ping = startPing({
+  host: process.env.PING_HOST ?? "1.1.1.1",
+  port: Number(process.env.PING_PORT ?? 443),
+});
 
 const state = { static: null, latest: null, history: [], lhm: null, lhmOk: false };
-const clients = new Map(); // res -> { ip, since }
+const clients = new Map(); // res -> { ip, since, deviceId }
 
 /* ---------------- sensor agent ---------------- */
 
@@ -51,6 +65,8 @@ function onTick(t) {
     hostname: os.hostname(),
     sensors: state.lhmOk ? state.lhm : null,
     clients: clients.size,
+    ping: ping(),
+    quotas: quotas(),
   };
   state.latest = sample;
   state.history.push({
@@ -62,6 +78,7 @@ function onTick(t) {
     gpu: t.gpu?.load ?? 0,
     rx: net.rx,
     tx: net.tx,
+    ping: sample.ping?.ms ?? null,
   });
   if (state.history.length > HISTORY) state.history.shift();
   broadcast("tick", sample);
@@ -137,7 +154,7 @@ function broadcast(event, data) {
   for (const res of clients.keys()) res.write(payload);
 }
 
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".ico": "image/x-icon", ".png": "image/png", ".woff2": "font/woff2" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".webmanifest": "application/manifest+json", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".ico": "image/x-icon", ".png": "image/png", ".woff2": "font/woff2" };
 
 function serveStatic(req, res) {
   const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -155,24 +172,97 @@ function serveStatic(req, res) {
   fs.createReadStream(file).pipe(res);
 }
 
-const server = http.createServer((req, res) => {
-  const { pathname } = new URL(req.url, "http://x");
-  res.setHeader("access-control-allow-origin", "*");
+function json(res, status, body, headers = {}) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
+  res.end(JSON.stringify(body));
+}
 
-  if (pathname === "/api/snapshot") {
-    res.writeHead(200, { "content-type": "application/json" });
-    return res.end(JSON.stringify(snapshot()));
+function readJson(req) {
+  return new Promise((resolve) => {
+    let raw = "";
+    req.on("data", (c) => { raw += c; if (raw.length > 4096) req.destroy(); });
+    req.on("end", () => { try { resolve(JSON.parse(raw || "{}")); } catch { resolve({}); } });
+    req.on("error", () => resolve({}));
+  });
+}
+
+function dropDevice(id) {
+  for (const [res, c] of clients) if (c.deviceId === id) { res.end(); clients.delete(res); }
+}
+
+async function api(req, res, pathname) {
+  const who = auth.identify(req);
+  const write = req.method !== "GET" && req.method !== "HEAD";
+  // State-changing calls must come from our own page: blocks other sites posting to localhost.
+  if (write && (!auth.sameOrigin(req) || !/^application\/json/.test(req.headers["content-type"] ?? ""))) {
+    return json(res, 403, { error: "Origem não permitida." });
   }
+
+  if (pathname === "/api/me") {
+    return json(res, 200, { local: !!who?.local, paired: !!who, device: who?.device?.name ?? null, version: VERSION, pairing: auth.pairingActive() });
+  }
+
+  if (pathname === "/api/pair" && req.method === "POST") {
+    const body = await readJson(req);
+    const r = auth.pair(req, body.code, body.name);
+    if (!r.ok) return json(res, r.status, { error: r.error });
+    console.log(`[pareamento] aparelho autorizado: ${r.device.name} (${r.device.ip})`);
+    return json(res, 200, { ok: true, device: r.device.name }, { "set-cookie": r.cookie });
+  }
+
+  if (pathname === "/api/forget" && req.method === "POST" && who?.device) {
+    auth.revoke(who.device.id);
+    dropDevice(who.device.id);
+    return json(res, 200, { ok: true }, { "set-cookie": auth.clearCookie });
+  }
+
+  if (!who) return json(res, 401, { error: "Aparelho não pareado." });
+
+  if (pathname === "/api/snapshot") return json(res, 200, snapshot());
 
   if (pathname === "/api/stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write(`retry: 2000\nevent: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
-    clients.set(res, { ip: req.socket.remoteAddress?.replace("::ffff:", ""), since: Date.now() });
+    clients.set(res, { ip: req.socket.remoteAddress?.replace("::ffff:", ""), since: Date.now(), deviceId: who.device?.id ?? null });
     req.on("close", () => clients.delete(res));
     return;
   }
 
-  if (req.method !== "GET") return res.writeHead(405).end();
+  // ---- this PC only ----
+  if (!who.local) return json(res, 403, { error: "Disponível só no próprio PC." });
+
+  if (pathname === "/api/pair/start" && req.method === "POST") {
+    return json(res, 200, { ...auth.startPairing(), lan: lanAddresses() });
+  }
+  if (pathname === "/api/pair/cancel" && req.method === "POST") {
+    auth.cancelPairing();
+    return json(res, 200, { ok: true });
+  }
+  if (pathname === "/api/devices" && req.method === "GET") {
+    const online = new Set([...clients.values()].map((c) => c.deviceId).filter(Boolean));
+    return json(res, 200, { devices: auth.list().map((d) => ({ ...d, online: online.has(d.id) })) });
+  }
+  const m = pathname.match(/^\/api\/devices\/([0-9a-f]+)$/);
+  if (m && req.method === "DELETE") {
+    const ok = auth.revoke(m[1]);
+    dropDevice(m[1]);
+    return json(res, ok ? 200 : 404, { ok });
+  }
+
+  return json(res, 404, { error: "Não encontrado." });
+}
+
+const server = http.createServer((req, res) => {
+  const { pathname } = new URL(req.url, "http://x");
+  res.setHeader("x-content-type-options", "nosniff");
+  res.setHeader("referrer-policy", "no-referrer");
+
+  if (pathname.startsWith("/api/")) {
+    api(req, res, pathname).catch((e) => { console.error(e); if (!res.headersSent) json(res, 500, { error: "Erro interno." }); });
+    return;
+  }
+
+  if (req.method !== "GET" && req.method !== "HEAD") return res.writeHead(405).end();
   serveStatic(req, res);
 });
 
@@ -186,5 +276,7 @@ server.listen(PORT, HOST, () => {
   console.log(`\n  PC Monitor rodando em:`);
   console.log(`  - local:  http://localhost:${PORT}`);
   for (const a of lanAddresses()) console.log(`  - rede:   ${a.url}   (${a.name})`);
+  console.log(`\n  Outros aparelhos precisam ser pareados uma vez: abra o painel neste PC e clique em "Parear aparelho".`);
+  console.log(`  Dados (aparelhos pareados, cache de cotas): ${DATA_DIR}`);
   console.log(`\n  Coolers/temperaturas extras: LibreHardwareMonitor em ${LHM_URL} (opcional)\n`);
 });

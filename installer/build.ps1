@@ -23,7 +23,9 @@ New-Item -ItemType Directory -Force "$stage\node", "$stage\server" | Out-Null
 Copy-Item $node "$stage\node\node.exe"
 $nodeLicense = Join-Path (Split-Path $node) 'LICENSE'
 if (Test-Path $nodeLicense) { Copy-Item $nodeLicense "$stage\node\LICENSE" }
-Copy-Item "$root\server\index.mjs", "$root\server\agent.ps1" "$stage\server"
+Copy-Item "$root\server\*.mjs", "$root\server\agent.ps1" "$stage\server"
+# The server reads its version from ../package.json; ship a minimal one.
+[IO.File]::WriteAllText("$stage\package.json", (@{ name = 'pc-monitor'; version = $Version; private = $true } | ConvertTo-Json))
 Copy-Item "$root\dist" "$stage\dist" -Recurse
 Copy-Item "$root\README.md" "$stage\LEIA-ME.md"
 
