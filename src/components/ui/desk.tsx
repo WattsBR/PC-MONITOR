@@ -4,6 +4,7 @@ import { Card, CardLabel } from "@/components/ui/card";
 import { AreaChart, CountUp, heat, tempColor } from "@/components/ui/charts";
 import { ProviderQuota } from "@/components/ui/quotas";
 import { bits, bytes, cn, num } from "@/lib/utils";
+import { netTypeLabel, primaryAdapter } from "@/lib/net";
 import type { Snapshot } from "@/types";
 
 const pct = (v: number) => `${num(v, 0)}%`;
@@ -71,6 +72,9 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
   const temps = [...(t.sensors ?? []).filter((x) => x.kind === "temperature" && x.value > 0).map((x) => x.value), ...t.thermal.map((z) => z.celsius).filter((c) => c > 0)];
   const tmax = temps.length ? Math.max(...temps) : null;
   const rx = t.net.reduce((a, n) => a + n.rx, 0), tx = t.net.reduce((a, n) => a + n.tx, 0);
+  const pa = primaryAdapter(t, snap.lan);
+  // With several GPUs, show the one with the most VRAM (the dedicated card), which is the one doing heavy work.
+  const mainGpu = (snap.static?.gpus ?? []).filter((g) => g.luid).sort((a, b) => (b.vram ?? 0) - (a.vram ?? 0))[0];
   const p = t.ping;
 
   return (
@@ -118,9 +122,9 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
           <Big><span style={{ color: ramPct >= 85 ? heat(ramPct) : undefined }}><CountUp value={ramPct} format={pct} /></span></Big>
           <AreaChart values={h.map((x) => x.mem)} max={100} colors={["var(--c-cyan)", "var(--c-violet)"]} label="RAM" format={pct} axis={false} className="min-h-[50px]" />
         </Tile>
-        <Tile label="GPU">
-          <Big><CountUp value={t.gpu?.load ?? 0} format={pct} /></Big>
-          <AreaChart values={h.map((x) => x.gpu)} max={100} colors={["var(--c-violet)", "var(--c-pink)"]} label="GPU" format={pct} axis={false} className="min-h-[50px]" />
+        <Tile label={<>GPU {mainGpu && <span className="truncate text-xs">{mainGpu.name.replace(/\((TM|R)\)/gi, "").replace(/^(NVIDIA|AMD|Intel)\s+/i, "")}</span>}</>}>
+          <Big><CountUp value={mainGpu ? (t.gpuList?.find((x) => x.luid === mainGpu.luid)?.load ?? 0) : (t.gpu?.load ?? 0)} format={pct} /></Big>
+          <AreaChart values={h.map((x) => (mainGpu ? x.gpuBy?.[mainGpu.luid!] ?? 0 : x.gpu))} max={100} colors={["var(--c-violet)", "var(--c-pink)"]} label="GPU" format={pct} axis={false} className="min-h-[50px]" />
         </Tile>
         {tmax != null && (
           <Tile label="Temperatura máx.">
@@ -129,7 +133,7 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
           </Tile>
         )}
         {/* Without temperature sensors, network takes the free slot so the grid has no hole. */}
-        <Tile label="Rede" className={tmax == null ? "col-span-2" : undefined}>
+        <Tile label={<>Rede {pa && <span className="text-xs">{pa.wifi?.ssid ? `Wi-Fi · ${pa.wifi.ssid}` : netTypeLabel[pa.type]}</span>}</>} className={tmax == null ? "col-span-2" : undefined}>
           <div className="flex flex-col gap-1.5 font-mono text-lg font-medium tracking-[-0.04em] tnum sm:text-xl">
             <span className="flex items-center gap-2"><ArrowDown className="size-4 text-c-cyan" />{bits(rx)}</span>
             <span className="flex items-center gap-2"><ArrowUp className="size-4 text-c-pink" />{bits(tx)}</span>

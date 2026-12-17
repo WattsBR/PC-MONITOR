@@ -16,18 +16,76 @@ $os   = Get-CimInstance Win32_OperatingSystem
 $cs   = Get-CimInstance Win32_ComputerSystem
 $csp  = Get-CimInstance Win32_ComputerSystemProduct
 $bios = Get-CimInstance Win32_BIOS
+$board = Get-CimInstance Win32_BaseBoard | Select-Object -First 1
 $maxMhz = [double]$cpu.MaxClockSpeed
 
 $memTypes = @{ 20 = 'DDR'; 21 = 'DDR2'; 24 = 'DDR3'; 26 = 'DDR4'; 34 = 'DDR5'; 35 = 'LPDDR5' }
+$formFactors = @{ 8 = 'DIMM'; 12 = 'SODIMM' }
 $modules = @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object {
   @{ capacity = [double]$_.Capacity; speed = $_.Speed; configured = $_.ConfiguredClockSpeed
-     type = $memTypes[[int]$_.SMBIOSMemoryType]; manufacturer = $_.Manufacturer; slot = $_.DeviceLocator }
+     type = $memTypes[[int]$_.SMBIOSMemoryType]; slot = $_.DeviceLocator; bank = $_.BankLabel
+     manufacturer = $(if ($_.Manufacturer -and $_.Manufacturer -notmatch '^(Unknown|Undefined|0+)$') { $_.Manufacturer.Trim() } else { $null })
+     partNumber = $(if ($_.PartNumber) { $_.PartNumber.Trim() } else { $null }); formFactor = $formFactors[[int]$_.FormFactor] }
 })
+# Slots and the maximum the board accepts, as the SMBIOS tables report them (Use 3 = system memory).
+$memArrays = @(Get-CimInstance Win32_PhysicalMemoryArray | Where-Object { $_.Use -eq 3 })
+$memSlots = [int](($memArrays | ForEach-Object { $_.MemoryDevices }) | Measure-Object -Sum).Sum
+$memMax = [double](($memArrays | ForEach-Object {
+  $kb = [double]$_.MaxCapacityEx; if (-not $kb) { $kb = [double]$_.MaxCapacity }; $kb * 1KB }) | Measure-Object -Sum).Sum
 
-$gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
-  @{ name = $_.Name; driver = $_.DriverVersion; width = $_.CurrentHorizontalResolution
-     height = $_.CurrentVerticalResolution; refresh = $_.CurrentRefreshRate }
-})
+# GPUs come from DXGI, like Task Manager: it gives the LUID that PDH uses to tag every GPU counter,
+# so usage and memory can be split per card, and the real VRAM size (Win32_VideoController caps at 4 GB).
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public static class Dxgi {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  public struct DESC1 {
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Description;
+    public uint VendorId, DeviceId, SubSysId, Revision;
+    public UIntPtr DedicatedVideoMemory, DedicatedSystemMemory, SharedSystemMemory;
+    public uint LuidLow; public int LuidHigh; public uint Flags;
+  }
+  [ComImport, Guid("29038f61-3839-4626-91fd-086879011a05"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IAdapter1 { void a0(); void a1(); void a2(); void a3(); void a4(); void a5(); void a6();
+    [PreserveSig] int GetDesc1(out DESC1 d); }
+  [ComImport, Guid("770aae78-f26f-4dba-a829-253c83d1b387"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IFactory1 { void f0(); void f1(); void f2(); void f3(); void f4(); void f5(); void f6(); void f7(); void f8();
+    [PreserveSig] int EnumAdapters1(uint i, out IAdapter1 a); }
+  [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(ref Guid riid, out IFactory1 f);
+  public static List<DESC1> Adapters() {
+    var list = new List<DESC1>();
+    Guid iid = typeof(IFactory1).GUID; IFactory1 f;
+    if (CreateDXGIFactory1(ref iid, out f) != 0) return list;
+    for (uint i = 0; i < 16; i++) {
+      IAdapter1 a; if (f.EnumAdapters1(i, out a) != 0) break;
+      DESC1 d; if (a.GetDesc1(out d) == 0) list.Add(d);
+      Marshal.ReleaseComObject(a);
+    }
+    Marshal.ReleaseComObject(f);
+    return list;
+  }
+}
+"@
+$vc = @(Get-CimInstance Win32_VideoController)
+$gpus = @()
+try {
+  $gpus = @([Dxgi]::Adapters() | Where-Object { -not ($_.Flags -band 3) -and $_.VendorId -ne 0x1414 } | ForEach-Object {
+    $d = $_; $w = $vc | Where-Object { $_.Name -eq $d.Description } | Select-Object -First 1
+    @{ name = $d.Description; luid = ('luid_0x{0:x8}_0x{1:x8}' -f $d.LuidHigh, $d.LuidLow)
+       vram = [double]$d.DedicatedVideoMemory.ToUInt64()
+       vendor = @{ 0x10DE = 'NVIDIA'; 0x1002 = 'AMD'; 0x8086 = 'Intel'; 0x5143 = 'Qualcomm' }[[int]$d.VendorId]
+       driver = $w.DriverVersion; width = $w.CurrentHorizontalResolution
+       height = $w.CurrentVerticalResolution; refresh = $w.CurrentRefreshRate }
+  })
+} catch { }
+if (-not $gpus.Count) {
+  $gpus = @($vc | Where-Object { $_.Name -notmatch '^Microsoft ' } | ForEach-Object {
+    @{ name = $_.Name; driver = $_.DriverVersion; width = $_.CurrentHorizontalResolution
+       height = $_.CurrentVerticalResolution; refresh = $_.CurrentRefreshRate }
+  })
+}
 
 $physDisks = @(Get-CimInstance -Namespace root\microsoft\windows\storage MSFT_PhysicalDisk | ForEach-Object {
   @{ model = $_.FriendlyName; size = [double]$_.Size
@@ -63,12 +121,63 @@ Emit 'static' @{
   os = @{ caption = $os.Caption; version = $os.Version; build = $os.BuildNumber; arch = $os.OSArchitecture
           boot = $os.LastBootUpTime.ToString('o') }
   system = @{ manufacturer = $cs.Manufacturer; model = $cs.Model; family = $cs.SystemFamily
-              product = $csp.Version; bios = $bios.SMBIOSBIOSVersion }
+              product = $csp.Version; bios = $bios.SMBIOSBIOSVersion
+              board = (@($board.Manufacturer, $board.Product) | Where-Object { $_ -and $_ -notmatch 'to be filled|default string' }) -join ' ' }
   memory = @{ total = [double]$cs.TotalPhysicalMemory; modules = $modules
+              slots = $(if ($memSlots) { $memSlots } else { $null }); maxCapacity = $(if ($memMax) { $memMax } else { $null })
               installed = [double](($modules | ForEach-Object { $_.capacity }) | Measure-Object -Sum).Sum }
   gpus = $gpus
   disks = $physDisks
   battery = $battery
+}
+
+# ---------- network adapters (refreshed in the slow loop) ----------
+$mediums = @{ 9 = 'wifi'; 14 = 'ethernet'; 10 = 'bluetooth'; 8 = 'mobile' }
+function Get-Adapters {
+  $cfg = @{}
+  Get-CimInstance Win32_NetworkAdapterConfiguration -Filter 'IPEnabled=TRUE' | ForEach-Object { $cfg[[int]$_.InterfaceIndex] = $_ }
+  # netsh labels are localized, so match by shape: SSID key, "NN%", "802.11xx", "x GHz", Rssi.
+  $wifi = @{}; $cur = $null
+  if (@(Get-CimInstance -Namespace root/StandardCimv2 MSFT_NetAdapter -Filter 'NdisPhysicalMedium=9').Count) {
+    foreach ($line in (netsh wlan show interfaces 2>$null)) {
+      if ($line -notmatch '^\s*([^:]+?)\s*:\s*(.*?)\s*$') { continue }
+      $k = $Matches[1]; $v = $Matches[2]
+      if ($k -match '^(Nome|Name|Nombre)$') { $cur = @{}; $wifi[$v] = $cur; continue }
+      if ($null -eq $cur) { continue }
+      if ($k -eq 'SSID') { $cur.ssid = $v }
+      elseif ($v -match '^(\d+)\s*%$') { $cur.signal = [int]$Matches[1] }
+      elseif ($v -match '^802\.11\w+$') { $cur.radio = $v }
+      elseif ($v -match '^[\d.,]+\s*GHz$') { $cur.band = $v }
+      elseif ($k -match '^(Canal|Channel)$') { $cur.channel = $v }
+      elseif ($k -match '^Rssi$') { $cur.rssi = [int]$v }
+    }
+  }
+  @(Get-CimInstance -Namespace root/StandardCimv2 MSFT_NetAdapter | Where-Object { -not $_.Hidden } | ForEach-Object {
+    $c = $cfg[[int]$_.InterfaceIndex]
+    $type = if ($_.Virtual -and $_.NdisPhysicalMedium -ne 10) { 'virtual' } else { $mediums[[int]$_.NdisPhysicalMedium] }
+    $ipv4 = @(); $prefix = $null
+    if ($c) {
+      for ($i = 0; $i -lt $c.IPAddress.Count; $i++) {
+        if ($c.IPAddress[$i] -match '^\d+\.\d+\.\d+\.\d+$') {
+          $ipv4 += $c.IPAddress[$i]
+          if ($null -eq $prefix -and $c.IPSubnet[$i] -match '\.') {
+            $prefix = [int](([IPAddress]$c.IPSubnet[$i]).GetAddressBytes() | ForEach-Object { [Convert]::ToString($_, 2).Replace('0', '').Length } | Measure-Object -Sum).Sum
+          }
+        }
+      }
+    }
+    $w = $wifi[$_.Name]
+    @{ name = $_.Name; description = $_.InterfaceDescription; type = $(if ($type) { $type } else { 'other' })
+       up = ($_.MediaConnectState -eq 1); speed = [double]$_.ReceiveLinkSpeed
+       mac = $(if ($_.PermanentAddress) { ($_.PermanentAddress -replace '(..)(?!$)', '$1:') } else { $null })
+       # Same mangling PDH applies to instance names, so the UI can join live rates.
+       pdh = ($_.InterfaceDescription -replace '\(', '[' -replace '\)', ']' -replace '[#/\\]', '_')
+       ipv4 = $ipv4; prefix = $prefix
+       gateway = @($(if ($c) { $c.DefaultIPGateway | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' } }) | Where-Object { $_ })
+       dns = @($(if ($c) { $c.DNSServerSearchOrder | Where-Object { $_ } }))
+       dhcp = $(if ($c) { [bool]$c.DHCPEnabled } else { $null })
+       wifi = $(if ($w -and $w.ssid) { $w } else { $null }) }
+  })
 }
 
 # ---------- live samples ----------
@@ -157,7 +266,7 @@ if (-not ($pdh.Add('pCpu', '\Process V2(*)\% Processor Time') -and $pdh.Add('pMe
 $pdh.Collect()
 
 $tick = 0
-$slow = @{ volumes = @(); plan = $null; pagefiles = @() }
+$slow = @{ volumes = @(); plan = $null; pagefiles = @(); adapters = @() }
 $logical = [Environment]::ProcessorCount
 $memTotal = [double]$cs.TotalPhysicalMemory
 $sampleMs = 0
@@ -206,16 +315,26 @@ while ($true) {
       $g = "$($Matches[1])|$($Matches[2])"; $grp[$g] = [double]$grp[$g] + $eng[$k]
     }
   }
-  $byType = @{}
-  foreach ($g in $grp.Keys) {
-    $type = ($g -split '\|')[1]
-    $byType[$type] = [math]::Round([math]::Min(100, [math]::Max([double]$byType[$type], $grp[$g])), 1)
-  }
+  # Per GPU (by LUID): load per engine type, and its memory in use.
   $ded = $pdh.Read('gpuDed'); $sh = $pdh.Read('gpuSh')
-  $topGpu = $ded.Keys | Sort-Object { $ded[$_] } -Descending | Select-Object -First 1
+  $per = @{}
+  foreach ($g in $grp.Keys) {
+    $luid, $type = $g -split '\|'
+    if (-not $per[$luid]) { $per[$luid] = @{} }
+    $per[$luid][$type] = [math]::Round([math]::Min(100, $grp[$g]), 1)
+  }
+  $gpuList = @($per.Keys | ForEach-Object {
+    $l = $_; $k = $ded.Keys | Where-Object { $_ -like "luid_$l*" } | Select-Object -First 1
+    @{ luid = "luid_$l".ToLower(); engines = $per[$l]
+       load = [double](($per[$l].Values | Measure-Object -Maximum).Maximum)
+       dedicated = $(if ($k) { $ded[$k] } else { 0 }); shared = $(if ($k) { $sh[$k] } else { 0 }) }
+  })
+  $byType = @{}
+  foreach ($gi in $gpuList) { foreach ($en in $gi.engines.Keys) { $byType[$en] = [math]::Max([double]$byType[$en], $gi.engines[$en]) } }
+  $topGpu = $gpuList | Sort-Object { $_.dedicated } -Descending | Select-Object -First 1
   $gpu = @{ engines = $byType
-            dedicated = $(if ($topGpu) { $ded[$topGpu] } else { 0 })
-            shared = $(if ($topGpu) { $sh[$topGpu] } else { 0 })
+            dedicated = $(if ($topGpu) { $topGpu.dedicated } else { 0 })
+            shared = $(if ($topGpu) { $topGpu.shared } else { 0 })
             load = $(if ($byType.Count) { ($byType.Values | Measure-Object -Maximum).Maximum } else { 0 }) }
 
   $pc = $pdh.Read('pCpu'); $pm = $pdh.Read('pMem')
@@ -234,6 +353,7 @@ while ($true) {
       @{ id = $_.DeviceID; label = $_.VolumeName; fs = $_.FileSystem; size = [double]$_.Size; free = [double]$_.FreeSpace }
     })
     if ((powercfg /getactivescheme) -match '\((.+)\)') { $slow.plan = $Matches[1] }
+    try { $slow.adapters = Get-Adapters } catch { }
   }
 
   $tot = '_Total'
@@ -252,9 +372,11 @@ while ($true) {
                 pagefiles = $slow.pagefiles }
     battery = $bat
     net = $net
+    adapters = $slow.adapters
     disk = $disk
     volumes = $slow.volumes
     gpu = $gpu
+    gpuList = $gpuList
     processes = $processes
     topMem = $topMem
     allProcs = $procs

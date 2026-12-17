@@ -84,6 +84,7 @@ function onTick(tick) {
     mem: t.memory ? (1 - t.memory.available / t.memory.total) * 100 : 0,
     commit: t.memory?.commitLimit ? (t.memory.committed / t.memory.commitLimit) * 100 : 0,
     gpu: t.gpu?.load ?? 0,
+    gpuBy: Object.fromEntries((t.gpuList ?? []).map((g) => [g.luid, g.load])),
     rx: net.rx,
     tx: net.tx,
     ping: sample.ping?.ms ?? null,

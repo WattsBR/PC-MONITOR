@@ -4,6 +4,7 @@ import {
   ListTree, Maximize2, MemoryStick, Plug, QrCode, RefreshCw, Sun, Thermometer, Unlink, Users, Wifi, WifiOff, XCircle,
 } from "lucide-react";
 import { BigValue, Card, CardHeader, CardLabel, KV, Pill } from "@/components/ui/card";
+import { linkSpeed, netTypeIcon, netTypeLabel, primaryAdapter, wifiSummary } from "@/lib/net";
 import { AreaChart, CountUp, Meter, MirrorWave, Ring, heat, tempColor, useTip } from "@/components/ui/charts";
 import { bits, bytes, clamp, cn, duration, num, rate } from "@/lib/utils";
 import { QuotasCard } from "@/components/ui/quotas";
@@ -54,10 +55,20 @@ function ForgetButton() {
   );
 }
 
+const OEM_JUNK = /to be filled|system product name|default string|not applicable|^system$|^none$|^o\.?e\.?m\.?$/i;
+
+/** Model shown under the hostname; home-built PCs carry placeholder text, so fall back to the motherboard. */
+function systemName(s: StaticInfo | null) {
+  const ok = (x?: string) => (x && !OEM_JUNK.test(x.trim()) ? x.trim() : "");
+  return ok(s?.system.family) || ok(s?.system.model) || (s?.system.board ? `Placa-mãe ${s.system.board}` : "");
+}
+
 function Header({ snap, t, connected, me, onDesk, onPair }: { snap: Snapshot; t: Tick; connected: boolean; me: Me; onDesk: () => void; onPair: () => void }) {
   const s = snap.static;
   const { dark, toggle } = useTheme();
   const lan = snap.lan[0];
+  const primary = primaryAdapter(t, snap.lan);
+  const NetIcon = primary ? netTypeIcon[primary.type] : Wifi;
   return (
     <header className="flex flex-col gap-4 pb-2 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
@@ -68,14 +79,17 @@ function Header({ snap, t, connected, me, onDesk, onPair }: { snap: Snapshot; t:
           <h1 className="truncate text-[26px] font-semibold tracking-[-0.03em]">{t.hostname}</h1>
         </div>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          {[s?.system.family || s?.system.model, s?.os.caption && `${s.os.caption.replace("Microsoft ", "")} ${s.os.build}`, `ligado há ${duration(t.uptime)}`]
+          {[systemName(s), s?.os.caption && `${s.os.caption.replace("Microsoft ", "")} ${s.os.build}`, `ligado há ${duration(t.uptime)}`]
             .filter(Boolean).join(" · ")}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {lan && (
-          <Pill title="Abra este endereço em qualquer aparelho da mesma rede">
-            <Wifi className="size-3.5 text-c-green" />
+          <Pill
+            title={`Endereço IP deste computador (o PC monitorado)${primary ? ` via ${netTypeLabel[primary.type]}` : ""}. Abra-o em qualquer aparelho da mesma rede.`}
+          >
+            <NetIcon className="size-3.5 text-c-green" />
+            <span className="font-sans text-muted-foreground">IP do PC monitorado</span>
             {lan.url.replace("http://", "")}
           </Pill>
         )}
@@ -127,13 +141,20 @@ function CpuCard({ s, t, history, className }: { s: StaticInfo | null; t: Tick; 
             </span>
           </BigValue>
           <div className="mt-2 truncate text-[13px] text-muted-foreground/80" title={s?.cpu.name}>{s?.cpu.name ?? "—"}</div>
-          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>Base <b className="font-mono font-medium text-foreground">{s ? ghz(s.cpu.maxMhz) : "—"}</b></span>
-            <span>Núcleos <b className="font-mono font-medium text-foreground">{s ? `${s.cpu.cores}C/${s.cpu.threads}T` : "—"}</b></span>
-            <span>Utilidade <b className="font-mono font-medium text-foreground">{pct(t.cpu.util)}</b></span>
-            <span>L3 <b className="font-mono font-medium text-foreground">{s ? `${num(s.cpu.l3 / 1024)} MB` : "—"}</b></span>
-            <span className="col-span-2">Processos <b className="font-mono font-medium text-foreground">{t.processCount}</b></span>
-          </div>
+          <dl className="mt-3 flex flex-col gap-1.5 text-xs text-muted-foreground">
+            {([
+              ["Base", s ? ghz(s.cpu.maxMhz) : "—"],
+              ["Núcleos", s ? `${s.cpu.cores}C/${s.cpu.threads}T` : "—"],
+              ["Utilidade", pct(t.cpu.util)],
+              ["Cache L3", s ? `${num(s.cpu.l3 / 1024)} MB` : "—"],
+              ["Processos", t.processCount],
+            ] as const).map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-3">
+                <dt>{k}</dt>
+                <dd className="font-mono font-medium text-foreground tnum">{v}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
         <AreaChart
           values={history.map((h) => h.cpu)}
@@ -171,6 +192,8 @@ function MemoryCard({ s, t, history, className }: { s: StaticInfo | null; t: Tic
     { label: "Livre", v: m.free, color: "var(--muted-foreground)", hint: "sem nenhum uso" },
   ];
   const mods = s?.memory.modules ?? [];
+  const slots = s?.memory.slots ?? null;
+  const freeSlots = slots != null ? Math.max(0, slots - mods.length) : null;
   const reserved = s?.memory.installed ? s.memory.installed - m.total : 0;
   const commitPct = m.commitLimit ? (m.committed / m.commitLimit) * 100 : 0;
   const pf = m.pagefiles ?? [];
@@ -253,8 +276,32 @@ function MemoryCard({ s, t, history, className }: { s: StaticInfo | null; t: Tic
           v={pf.length ? `${bytes(pf.reduce((a, x) => a + x.used, 0))} / ${bytes(pf.reduce((a, x) => a + x.size, 0), 0)} · pico ${bytes(Math.max(...pf.map((x) => x.peak)))}` : `${num(m.pagefileUse, 1)}%`}
         />
         <KV
-          k="Módulos"
-          v={mods.length ? `${mods.map((x) => bytes(x.capacity, 0)).join(" + ")} · ${mods[0].type ?? ""} ${mods[0].configured} MT/s` : "—"}
+          k="Slots de memória"
+          v={slots != null
+            ? `${slots} no total · ${mods.length} ${mods.length === 1 ? "ocupado" : "ocupados"} · ${freeSlots} ${freeSlots === 1 ? "livre" : "livres"}`
+            : `${mods.length} ${mods.length === 1 ? "pente" : "pentes"} instalados`}
+        />
+        <KV
+          k="Pentes instalados"
+          v={mods.length ? `${mods.length} · ${mods.map((x) => bytes(x.capacity, 0)).join(" + ")} = ${bytes(s?.memory.installed ?? 0, 0)}` : "—"}
+        />
+        {mods.map((x, i) => {
+          const where = [x.bank?.replace(/^P\d+\s+/i, "").replace(/channel/i, "Canal"), x.slot].filter(Boolean).join(" · ") || `Pente ${i + 1}`;
+          const speed = x.speed && x.configured && x.speed !== x.configured ? `${x.configured} MT/s (suporta ${x.speed})` : `${x.configured || x.speed} MT/s`;
+          return (
+            <KV
+              key={i}
+              wrap
+              k={<span className="pl-3">{where}</span>}
+              v={<span title={[x.manufacturer, x.partNumber, x.formFactor].filter(Boolean).join(" · ")}>
+                {[`${bytes(x.capacity, 0)} ${x.type ?? ""}`.trim(), speed, x.partNumber].filter(Boolean).join(" · ")}
+              </span>}
+            />
+          );
+        })}
+        <KV
+          k={<span title="Valor informado pela BIOS (tabela SMBIOS). Em alguns PCs ele é conservador ou impreciso; confira no manual da placa-mãe ou do notebook.">Capacidade máxima suportada</span>}
+          v={s?.memory.maxCapacity ? bytes(s.memory.maxCapacity, 0) : "—"}
         />
         {reserved > 0 && <KV k="Reservada p/ hardware" v={bytes(reserved)} />}
       </div>
@@ -331,6 +378,38 @@ function BatteryCard({ s, t, className }: { s: StaticInfo | null; t: Tick; class
 
 /* ---------------- thermals & fans ---------------- */
 
+/**
+ * ACPI thermal zones are named by the BIOS maker (TZ01, TZS0, CPUZ…) with no standard meaning.
+ * Translate the conventions that do exist and call the rest what they are: sensors on the motherboard.
+ */
+const ZONE_NAMES: [RegExp, string][] = [
+  [/cpu|proc/i, "Processador"], [/gfx|gpu|vga/i, "Placa de vídeo"], [/bat/i, "Bateria"],
+  [/skin|skn/i, "Superfície do notebook"], [/chg|chrg/i, "Carregador"], [/pch|chip/i, "Chipset"],
+  [/ssd|nvm|hdd|dsk/i, "Disco"], [/wlan|wifi/i, "Wi-Fi"], [/mem|dimm|ddr/i, "Memória"],
+  [/ext|amb|loc/i, "Ar interno"], [/fan/i, "Ventoinha"],
+];
+const LHM_NAMES: [RegExp, string][] = [
+  [/^cpu package$/i, "Processador (encapsulamento)"], [/tctl|tdie|^core \(|^cpu core$/i, "Processador (núcleo)"],
+  [/^core max$/i, "Processador (núcleo mais quente)"], [/^core average$/i, "Processador (média dos núcleos)"],
+  [/^gpu core$/i, "Placa de vídeo (núcleo)"], [/hot ?spot/i, "Placa de vídeo (ponto mais quente)"],
+  [/^gpu memory|memory junction/i, "Memória da placa de vídeo"], [/^temperature( #?\d+)?$/i, ""],
+];
+
+function zoneLabels(zones: Tick["thermal"]) {
+  let n = 0;
+  return zones.map((z) => {
+    const hit = ZONE_NAMES.find(([re]) => re.test(z.name));
+    return hit ? hit[1] : `Sensor da placa-mãe ${++n}`;
+  });
+}
+
+function sensorLabel(x: Sensor) {
+  const hit = LHM_NAMES.find(([re]) => re.test(x.name));
+  if (!hit) return x.name;
+  // Generic names ("Temperature") take the hardware's name instead, e.g. the SSD model.
+  return hit[1] || x.hardware;
+}
+
 function ThermalsCard({ t, lhmUrl, className }: { t: Tick; lhmUrl: string; className?: string }) {
   const tip = useTip();
   const sensors = t.sensors ?? [];
@@ -339,34 +418,51 @@ function ThermalsCard({ t, lhmUrl, className }: { t: Tick; lhmUrl: string; class
   const maxRpm = React.useRef(4000);
   for (const f of fans) maxRpm.current = Math.max(maxRpm.current, f.value);
 
+  const zones = t.thermal.filter((z) => z.celsius > 0);
+  const zoneNames = zoneLabels(zones);
   const temps = [
-    ...lhmTemps.slice(0, 7).map((x) => ({ key: `${x.hardware}/${x.name}`, name: x.name, sub: x.hardware, c: x.value })),
-    ...t.thermal.filter((z) => z.celsius > 0).map((z) => ({ key: z.name, name: `Zona ACPI ${z.name}`, sub: "Windows", c: z.celsius })),
+    ...lhmTemps.slice(0, 7).map((x) => ({ key: `${x.hardware}/${x.name}`, name: sensorLabel(x), sub: `${x.hardware} · ${x.name}`, c: x.value })),
+    ...zones.map((z, i) => ({
+      key: z.name, name: zoneNames[i], c: z.celsius,
+      sub: `Zona térmica ACPI "${z.name}", definida pelo fabricante da placa-mãe; o Windows não informa onde ela fica.`,
+    })),
   ];
+  const hottest = temps.reduce<(typeof temps)[number] | null>((a, x) => (!a || x.c > a.c ? x : a), null);
 
   return (
     <Card className={cn("flex flex-col gap-4", className)} aria-label="Temperaturas e coolers">
-      <CardHeader>
-        <CardLabel>Temperaturas & coolers</CardLabel>
-        <Thermometer className="size-4 text-muted-foreground" />
-      </CardHeader>
+      <div>
+        <CardHeader>
+          <CardLabel>Temperaturas{fans.length > 0 && " & coolers"}</CardLabel>
+          <Thermometer className="size-4 text-muted-foreground" />
+        </CardHeader>
+        {hottest ? (
+          <>
+            <BigValue><span style={{ color: tempColor(hottest.c) }}>{num(hottest.c, 0)}°C</span></BigValue>
+            <div className="mt-1 truncate text-xs text-muted-foreground">mais quente · {hottest.name}</div>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">Nenhum sensor de temperatura disponível.</p>
+        )}
+      </div>
       <div className="flex flex-col gap-3">
-        {temps.length === 0 && <p className="text-sm text-muted-foreground">Nenhum sensor de temperatura disponível.</p>}
         {temps.map((x) => (
           <div
             key={x.key}
-            className="flex items-center gap-3"
+            className="flex flex-col gap-1.5"
             onPointerMove={(e) => tip.show(e.clientX, e.clientY, { title: x.sub, rows: [{ label: x.name, value: `${num(x.c, 1)} °C`, color: tempColor(x.c) }] })}
             onPointerLeave={tip.hide}
           >
-            <span className="w-[120px] shrink-0 truncate text-[13px] text-muted-foreground">{x.name}</span>
-            <Meter value={(x.c / 100) * 100} color={tempColor(x.c)} />
-            <span className="w-[62px] shrink-0 text-right font-mono text-[13px] tnum">{num(x.c, 1)} °C</span>
+            <div className="flex items-baseline justify-between gap-3 text-[13px]">
+              <span className="truncate text-muted-foreground">{x.name}</span>
+              <span className="shrink-0 font-mono tnum">{num(x.c, 0)} °C</span>
+            </div>
+            <Meter value={x.c} color={tempColor(x.c)} height={5} />
           </div>
         ))}
       </div>
       {fans.length > 0 ? (
-        <div className="mt-auto grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-auto grid grid-cols-1 gap-3 sm:grid-cols-2">
           {fans.map((f: Sensor) => (
             <div key={`${f.hardware}/${f.name}`} className="flex items-center gap-3 rounded-[18px] border border-border bg-muted/40 p-3.5 dark:bg-muted/30">
               <Ring value={f.value / maxRpm.current} color="var(--c-cyan)">
@@ -380,14 +476,13 @@ function ThermalsCard({ t, lhmUrl, className }: { t: Tick; lhmUrl: string; class
           ))}
         </div>
       ) : (
-        <div className="mt-auto flex items-start gap-3 rounded-[18px] border border-dashed border-border p-3.5 text-xs leading-relaxed text-muted-foreground">
-          <Fan className="mt-0.5 size-4 shrink-0" />
-          <span>
-            O Windows não expõe a rotação dos coolers sem driver. Rode o <b className="text-foreground">LibreHardwareMonitor</b> como
-            administrador com <i>Options → Remote Web Server</i> ativo; o servidor lê <span className="font-mono">{lhmUrl}</span> e mostra RPM,
-            temperatura real do CPU/GPU/SSD e potência aqui.
-          </span>
-        </div>
+        <p
+          className="mt-auto flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
+          title={`Rode o LibreHardwareMonitor como administrador com Options → Remote Web Server ativo; o PC Monitor lê ${lhmUrl}.`}
+        >
+          <Fan className="mt-0.5 size-3.5 shrink-0" />
+          <span>Coolers e temperatura real de CPU, GPU e SSD: instale o <b className="font-medium text-foreground">LibreHardwareMonitor</b>.</span>
+        </p>
       )}
     </Card>
   );
@@ -395,28 +490,69 @@ function ThermalsCard({ t, lhmUrl, className }: { t: Tick; lhmUrl: string; class
 
 /* ---------------- GPU ---------------- */
 
-function GpuCard({ s, t, history, className }: { s: StaticInfo | null; t: Tick; history: Snapshot["history"]; className?: string }) {
+const ENGINE_ORDER = ["3D", "Compute", "Cuda", "Video Decode", "Video Encode", "Video Codec", "Copy"];
+const ENGINE_LABEL: Record<string, string> = { Cuda: "CUDA" };
+const gpuName = (n?: string) => n?.replace(/\((TM|R)\)/gi, "").replace(/\s+/g, " ").trim() ?? "";
+
+type GpuView = {
+  key: string; name: string; vendor?: string; vram?: number; driver?: string; display?: string;
+  load: number; engines: Record<string, number>; dedicated: number; shared: number; history: number[];
+};
+
+/** One entry per physical GPU when the agent reports LUIDs; otherwise the old single, aggregated view. */
+function useGpus(s: StaticInfo | null, t: Tick, history: Snapshot["history"]): GpuView[] {
+  const display = (g: StaticInfo["gpus"][number]) => (g.width ? `${g.width}×${g.height} @ ${g.refresh} Hz` : undefined);
+  const live = new Set((t.gpuList ?? []).map((x) => x.luid));
+  // Windows can list one card twice (e.g. in a Remote Desktop session); keep the copy that has counters.
+  const list = (s?.gpus ?? []).filter((g, _, all) =>
+    g.luid && (live.has(g.luid) || !all.some((o) => o !== g && o.name === g.name && o.luid && live.has(o.luid))));
+  if (list.length && t.gpuList) {
+    return list
+      .map((g) => {
+        const live = t.gpuList!.find((x) => x.luid === g.luid);
+        return {
+          key: g.luid!, name: gpuName(g.name), vendor: g.vendor, vram: g.vram, driver: g.driver, display: display(g),
+          load: live?.load ?? 0, engines: live?.engines ?? {}, dedicated: live?.dedicated ?? 0, shared: live?.shared ?? 0,
+          history: history.map((h) => h.gpuBy?.[g.luid!] ?? 0),
+        };
+      })
+      .sort((a, b) => (b.vram ?? 0) - (a.vram ?? 0));
+  }
   const g = s?.gpus[0];
+  return [{
+    key: "all", name: gpuName(g?.name) || "—", driver: g?.driver, display: g ? display(g) : undefined,
+    load: t.gpu?.load ?? 0, engines: t.gpu?.engines ?? {}, dedicated: t.gpu?.dedicated ?? 0, shared: t.gpu?.shared ?? 0,
+    history: history.map((h) => h.gpu),
+  }];
+}
+
+function GpuPanel({ g, t, single }: { g: GpuView; t: Tick; single: boolean }) {
   const engines = React.useMemo(() => {
     const out: Record<string, number> = {};
-    for (const [k, v] of Object.entries(t.gpu?.engines ?? {})) {
-      const base = k.replace(/\s+\d+$/, "").replace(/^High Priority /, "");
+    for (const [k, v] of Object.entries(g.engines)) {
+      // AMD/Intel say "Compute 0" / "Video Decode"; NVIDIA says "Compute_0" / "VideoDecode".
+      const base = k.replace(/[\s_]+\d+$/, "").replace(/^High Priority /, "").replace(/^Video(?=[A-Z])/, "Video ");
       out[base] = Math.max(out[base] ?? 0, v);
     }
-    const order = ["3D", "Compute", "Video Decode", "Video Encode", "Video Codec", "Copy"];
-    return order.filter((k) => k in out).map((k) => ({ name: k, v: out[k] })).slice(0, 5);
-  }, [t.gpu]);
-  const lhmGpu = (t.sensors ?? []).filter((x) => /gpu/i.test(x.hardware) && (x.kind === "temperature" || x.kind === "power" || x.kind === "clock"));
+    return ENGINE_ORDER.filter((k) => k in out).map((k) => ({ name: ENGINE_LABEL[k] ?? k, v: out[k] })).slice(0, 6);
+  }, [g.engines]);
+  const norm = (x: string) => gpuName(x).toLowerCase();
+  const lhm = (t.sensors ?? []).filter((x) =>
+    (x.kind === "temperature" || x.kind === "power" || x.kind === "clock") &&
+    (single ? /gpu|radeon|geforce|nvidia|arc|graphics/i.test(x.hardware) : norm(x.hardware).includes(norm(g.name)) || norm(g.name).includes(norm(x.hardware))));
 
   return (
-    <Card className={cn("flex flex-col gap-4", className)} aria-label="GPU">
+    <div className="flex min-w-0 flex-col gap-4">
       <div>
-        <CardLabel className="truncate" title={g?.name}>GPU · {g?.name?.replace(/\(TM\)|\(R\)/g, "") ?? "—"}</CardLabel>
+        <CardLabel className="truncate" title={g.name}>
+          {single ? "GPU · " : ""}{g.name}
+          {g.vendor && !single && <span className="ml-1.5 text-muted-foreground/70">· {g.vram ? `${bytes(g.vram, 0)} VRAM` : g.vendor}</span>}
+        </CardLabel>
         <BigValue>
-          <CountUp value={t.gpu?.load ?? 0} format={pct} />
+          <CountUp value={g.load} format={pct} />
         </BigValue>
       </div>
-      <AreaChart values={history.map((h) => h.gpu)} max={100} colors={["var(--c-violet)", "var(--c-pink)"]} label="GPU" format={pct} axis={false} className="h-[70px] min-h-[70px] flex-none" />
+      <AreaChart values={g.history} max={100} colors={["var(--c-violet)", "var(--c-pink)"]} label={g.name} format={pct} axis={false} className="h-[70px] min-h-[70px] flex-none" />
       <div className="flex flex-col gap-2.5">
         {engines.map((e) => (
           <div key={e.name} className="flex items-center gap-3 text-xs">
@@ -427,11 +563,24 @@ function GpuCard({ s, t, history, className }: { s: StaticInfo | null; t: Tick; 
         ))}
       </div>
       <div className="mt-auto">
-        <KV k="Memória dedicada" v={bytes(t.gpu?.dedicated)} />
-        <KV k="Compartilhada" v={bytes(t.gpu?.shared)} />
-        {lhmGpu.slice(0, 3).map((x) => <KV key={x.name} k={x.name} v={`${num(x.value, 1)} ${x.unit}`} />)}
-        <KV k="Driver" v={g?.driver ?? "—"} />
-        <KV k="Tela" v={g ? `${g.width}×${g.height} @ ${g.refresh} Hz` : "—"} />
+        <KV k="Memória dedicada" v={g.vram ? `${bytes(g.dedicated)} / ${bytes(g.vram, 0)}` : bytes(g.dedicated)} />
+        <KV k="Compartilhada" v={bytes(g.shared)} />
+        {lhm.slice(0, 3).map((x) => <KV key={x.name} k={x.name} v={`${num(x.value, 1)} ${x.unit}`} />)}
+        <KV k="Driver" v={g.driver ?? "—"} />
+        <KV k="Tela" v={g.display ?? "sem monitor ligado"} />
+      </div>
+    </div>
+  );
+}
+
+function GpuCard({ s, t, history, className }: { s: StaticInfo | null; t: Tick; history: Snapshot["history"]; className?: string }) {
+  const gpus = useGpus(s, t, history);
+  const single = gpus.length === 1;
+  return (
+    <Card className={cn("flex flex-col gap-4", className)} aria-label="GPU">
+      {!single && <CardLabel>Placas de vídeo · {gpus.length}</CardLabel>}
+      <div className={cn("grid flex-1 gap-6", !single && "sm:grid-cols-2")}>
+        {gpus.map((g) => <GpuPanel key={g.key} g={g} t={t} single={single} />)}
       </div>
     </Card>
   );
@@ -484,7 +633,7 @@ function CoresCard({ s, t, history, className }: { s: StaticInfo | null; t: Tick
         caption="Frequência média"
         label="Frequência"
         format={ghz}
-        className="min-h-[120px]"
+        className="min-h-[160px] flex-1"
       />
     </Card>
   );
@@ -515,8 +664,8 @@ function DisksCard({ s, t, className }: { s: StaticInfo | null; t: Tick; classNa
           </div>
         );
       })}
-      {s?.disks.map((d) => (
-        <KV key={d.model} k={[d.media, d.bus].filter(Boolean).join(" · ") || "Disco"} v={`${d.model} · ${d.health ?? ""}`} className="mt-auto" />
+      {s?.disks.map((d, i) => (
+        <KV key={`${d.model}-${i}`} k={[d.media, d.bus].filter(Boolean).join(" · ") || "Disco"} v={`${d.model} · ${d.health ?? ""}`} className={i === 0 ? "mt-auto" : undefined} />
       ))}
     </Card>
   );
@@ -527,11 +676,20 @@ function DisksCard({ s, t, className }: { s: StaticInfo | null; t: Tick; classNa
 function NetworkCard({ t, history, lan, className }: { t: Tick; history: Snapshot["history"]; lan: Snapshot["lan"]; className?: string }) {
   const active = [...t.net].sort((a, b) => b.rx + b.tx - (a.rx + a.tx) || b.bandwidth - a.bandwidth)[0];
   const rx = t.net.reduce((a, n) => a + n.rx, 0), tx = t.net.reduce((a, n) => a + n.tx, 0);
+  const pa = primaryAdapter(t, lan);
+  const Icon = pa ? netTypeIcon[pa.type] : null;
+  const others = (t.adapters ?? []).filter((a) => a !== pa && a.type !== "virtual" && a.type !== "bluetooth");
+  const ip = pa?.ipv4[0] ?? lan[0]?.address;
   return (
     <Card className={cn("flex flex-col gap-4", className)} aria-label="Rede">
       <CardHeader>
-        <CardLabel className="truncate" title={active?.name}>Rede · {active ? `${num(active.bandwidth / 1e6)} Mb/s link` : "—"}</CardLabel>
-        <span className="shrink-0 font-mono text-xs text-muted-foreground">{lan[0]?.address ?? ""}</span>
+        <CardLabel className="flex min-w-0 items-center gap-1.5" title={pa?.description ?? active?.name}>
+          {Icon && <Icon className="size-3.5 shrink-0 text-c-green" />}
+          <span className="truncate">Rede · {pa ? netTypeLabel[pa.type] : "—"}</span>
+        </CardLabel>
+        <span className="shrink-0 font-mono text-xs text-muted-foreground" title="Velocidade do link">
+          {pa ? linkSpeed(pa.speed) : active ? `${num(active.bandwidth / 1e6)} Mb/s` : ""}
+        </span>
       </CardHeader>
       <div className="grid grid-cols-2 gap-4">
         {[
@@ -569,6 +727,16 @@ function NetworkCard({ t, history, lan, className }: { t: Tick; history: Snapsho
         format={bits}
         className="min-h-[96px]"
       />
+      <div>
+        {pa && <KV wrap k="Adaptador" v={<span title={[pa.name, pa.mac && `MAC ${pa.mac}`].filter(Boolean).join(" · ")}>{pa.description}</span>} />}
+        {pa?.wifi && <KV wrap k="Wi-Fi" v={<span title={[pa.wifi.channel && `canal ${pa.wifi.channel}`, pa.wifi.rssi != null && `RSSI ${pa.wifi.rssi} dBm`].filter(Boolean).join(" · ")}>{wifiSummary(pa.wifi)}</span>} />}
+        <KV k={<span title="Endereço deste computador na rede local">IP deste PC</span>} v={ip ? `${ip}${pa?.prefix != null ? `/${pa.prefix}` : ""}${pa?.dhcp ? " · DHCP" : pa?.dhcp === false ? " · fixo" : ""}` : "—"} />
+        <KV k={<span title="Roteador por onde este PC sai para a internet">Gateway</span>} v={pa?.gateway.join(", ") || "—"} />
+        {pa && <KV wrap k="DNS" v={pa.dns.join(", ") || "—"} />}
+        {others.length > 0 && (
+          <KV wrap k="Outros adaptadores" v={others.map((a) => `${netTypeLabel[a.type].replace(" (cabo)", "")} ${a.up ? "conectado" : "desconectado"}`).join(" · ")} />
+        )}
+      </div>
     </Card>
   );
 }
@@ -656,7 +824,8 @@ function ProcessesCard({ t, className }: { t: Tick; className?: string }) {
 
 function SystemStrip({ s, t, snap, version, className }: { s: StaticInfo | null; t: Tick; snap: Snapshot; version: string; className?: string }) {
   const items = [
-    ["Fabricante", s ? `${s.system.manufacturer} ${s.system.model}` : "—"],
+    ["Fabricante", [s?.system.manufacturer, s?.system.model].filter((x) => x && !OEM_JUNK.test(x)).join(" ") || "—"],
+    ["Placa-mãe", s?.system.board || "—"],
     ["BIOS", s?.system.bios ?? "—"],
     ["Sistema", s ? `${s.os.version} · ${s.os.arch}` : "—"],
     ["Último boot", s ? new Date(s.os.boot).toLocaleString("pt-BR") : "—"],
@@ -690,18 +859,25 @@ export function SystemBento({ snap, connected, me, onDesk, onPair }: { snap: Sna
     <div className="mx-auto w-full max-w-[1440px]">
       <Header snap={snap} t={t} connected={connected} me={me} onDesk={onDesk} onPair={onPair} />
       <div className="mt-4 grid grid-cols-12 gap-4">
-        <CpuCard s={s} t={t} history={snap.history} className={cn("col-span-12 lg:col-span-7", e(0))} />
-        <MemoryCard s={s} t={t} history={snap.history} className={cn("col-span-12 lg:col-span-5", e(1))} />
-        <BatteryCard s={s} t={t} className={cn("col-span-12 md:col-span-6 xl:col-span-4", e(2))} />
-        <ThermalsCard t={t} lhmUrl={snap.lhm.url} className={cn("col-span-12 md:col-span-6 xl:col-span-5", e(3))} />
-        <GpuCard s={s} t={t} history={snap.history} className={cn("col-span-12 md:col-span-6 xl:col-span-3", e(4))} />
-        <CoresCard s={s} t={t} history={snap.history} className={cn("col-span-12 md:col-span-6 xl:col-span-5", e(0))} />
-        <div className={cn("col-span-12 flex flex-col gap-4 md:col-span-6 xl:col-span-3", e(1))}>
-          <DisksCard s={s} t={t} />
-          <NetworkCard t={t} history={snap.history} lan={snap.lan} className="flex-1" />
+        {/* Left: everything about the processor, then the GPU. When this column is the shorter one, the spare height
+            goes 3:2 to the usage and frequency charts; when it is the taller one, storage stretches on the right. */}
+        <div className="col-span-12 flex flex-col gap-4 lg:col-span-7">
+          <CpuCard s={s} t={t} history={snap.history} className={cn("min-h-[300px] grow-[3]", e(0))} />
+          <CoresCard s={s} t={t} history={snap.history} className={cn("grow-[2]", e(1))} />
+          <GpuCard s={s} t={t} history={snap.history} className={e(2)} />
         </div>
-        <ProcessesCard t={t} className={cn("col-span-12 md:col-span-6 xl:col-span-4", e(2))} />
-        <QuotasCard t={t} className={cn("col-span-12", e(3))} />
+        {/* Right: memory, processes, storage. */}
+        <div className="col-span-12 flex flex-col gap-4 lg:col-span-5">
+          <MemoryCard s={s} t={t} history={snap.history} className={e(1)} />
+          <ProcessesCard t={t} className={e(2)} />
+          <DisksCard s={s} t={t} className={cn("flex-1", e(3))} />
+        </div>
+        {/* Other hardware. */}
+        {/* Desktops have no battery: network and temperatures split the row instead of leaving an empty card. */}
+        <NetworkCard t={t} history={snap.history} lan={snap.lan} className={cn("col-span-12 md:col-span-6", t.battery ? "xl:col-span-5" : "xl:col-span-7", e(3))} />
+        {t.battery && <BatteryCard s={s} t={t} className={cn("col-span-12 md:col-span-6 xl:col-span-4", e(4))} />}
+        <ThermalsCard t={t} lhmUrl={snap.lhm.url} className={cn("col-span-12", t.battery ? "xl:col-span-3" : "md:col-span-6 xl:col-span-5", e(4))} />
+        <QuotasCard t={t} className={cn("col-span-12", e(0))} />
         <SystemStrip s={s} t={t} snap={snap} version={me.version} className={cn("col-span-12", e(4))} />
       </div>
     </div>

@@ -1,14 +1,32 @@
 export type StaticInfo = {
   cpu: { name: string; cores: number; threads: number; maxMhz: number; l2: number; l3: number; socket: string };
   os: { caption: string; version: string; build: string; arch: string; boot: string };
-  system: { manufacturer: string; model: string; family: string; product: string; bios: string };
-  memory: { total: number; installed?: number; modules: { capacity: number; speed: number; configured: number; type?: string; manufacturer: string; slot: string }[] };
-  gpus: { name: string; driver: string; width: number; height: number; refresh: number }[];
+  system: { manufacturer: string; model: string; family: string; product: string; bios: string; board?: string };
+  memory: {
+    total: number; installed?: number;
+    /** Slots on the board and the most it accepts, as SMBIOS reports them. */
+    slots?: number | null; maxCapacity?: number | null;
+    modules: MemModule[];
+  };
+  /** luid/vram/vendor come from DXGI (agent 1.4+); older agents send only the WMI fields. */
+  gpus: { name: string; driver: string; width: number; height: number; refresh: number; luid?: string; vram?: number; vendor?: string }[];
   disks: { model: string; size: number; media?: string; bus?: string; health?: string }[];
   battery: null | {
     name: string; deviceId: string; manufacturer?: string; chemistry?: string;
     designCapacity?: number; fullChargeCapacity?: number; cycleCount?: number;
   };
+};
+
+export type MemModule = {
+  capacity: number; speed: number; configured: number; type?: string; manufacturer: string | null; slot: string;
+  bank?: string; partNumber?: string | null; formFactor?: string | null;
+};
+
+export type NetAdapter = {
+  name: string; description: string; type: "wifi" | "ethernet" | "bluetooth" | "mobile" | "virtual" | "other";
+  up: boolean; speed: number; mac: string | null; pdh: string;
+  ipv4: string[]; prefix: number | null; gateway: string[]; dns: string[]; dhcp: boolean | null;
+  wifi: null | { ssid: string; signal?: number; radio?: string; band?: string; channel?: string; rssi?: number };
 };
 
 export type Proc = { pid: number; name: string; cpu: number; mem: number; protected?: boolean };
@@ -36,9 +54,13 @@ export type Tick = {
     chargeRateMw: number; dischargeRateMw: number; remainingMwh: number; online: boolean; charging: boolean;
   };
   net: { name: string; rx: number; tx: number; bandwidth: number }[];
+  /** Refreshed every ~10 s; missing on agents older than 1.4. */
+  adapters?: NetAdapter[];
   disk: { name: string; read: number; write: number; busy: number }[];
   volumes: { id: string; label: string; fs: string; size: number; free: number }[];
   gpu: { engines: Record<string, number>; dedicated: number; shared: number; load: number } | null;
+  /** Per GPU, keyed by the PDH LUID. */
+  gpuList?: { luid: string; engines: Record<string, number>; load: number; dedicated: number; shared: number }[];
   processes: Proc[];
   topMem: Proc[];
   processCount: number;
@@ -68,7 +90,7 @@ export type Me = { local: boolean; paired: boolean; device: string | null; versi
 
 export type Device = { id: string; name: string; created: number; lastSeen: number; ip: string; online: boolean };
 
-export type HistoryPoint = { at: number; cpu: number; mhz: number; mem: number; commit: number; gpu: number; rx: number; tx: number; ping: number | null };
+export type HistoryPoint = { at: number; cpu: number; mhz: number; mem: number; commit: number; gpu: number; gpuBy?: Record<string, number>; rx: number; tx: number; ping: number | null };
 
 export type Snapshot = {
   static: StaticInfo | null;

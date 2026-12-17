@@ -6,7 +6,7 @@ Painel em tempo real dos recursos deste PC, acessível por qualquer aparelho da 
 
 ## Download
 
-Baixe o instalador **[PCMonitor-1.3.1-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.3.1-x64.msi)**
+Baixe o instalador **[PCMonitor-1.4.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.4.0-x64.msi)**
 (Windows 10/11 64 bits, ~20 MB; não precisa de Node.js). Todas as versões ficam em [Releases](https://github.com/WattsBR/PC-Monitor/releases).
 
 1. Abra o `.msi` e confirme a permissão de administrador (só na instalação).
@@ -96,12 +96,12 @@ Log do servidor: `%LOCALAPPDATA%\PC Monitor\server.log`. Instalação silenciosa
 | Área | Fonte |
 | --- | --- |
 | CPU total e por thread: uso, utilidade, frequência real, estacionamento | PDH `Processor Information` |
-| Memória: composição (em uso / modificada / em espera / livre), histórico, pressão, comprometida, comprimida, pools do kernel, paginação, arquivo de paginação, módulos, reservada p/ hardware | PDH `Memory` e `Process V2(Memory Compression)`, WMI `Win32_PhysicalMemory` / `Win32_PageFileUsage` |
+| Memória: composição (em uso / modificada / em espera / livre), histórico, pressão, comprometida, comprimida, pools do kernel, paginação, arquivo de paginação, reservada p/ hardware; slots (total, ocupados, livres), cada pente (canal/slot, capacidade, tipo, velocidade, part number) e capacidade máxima suportada | PDH `Memory` e `Process V2(Memory Compression)`, WMI `Win32_PhysicalMemory` / `Win32_PhysicalMemoryArray` / `Win32_PageFileUsage` |
 | Bateria: %, carregando/descarregando, W, tensão, tempo restante, saúde, desgaste, ciclos, química | WMI `root\wmi BatteryStatus`, `powercfg /batteryreport` |
 | Temperaturas (zonas ACPI) | PDH `Thermal Zone Information` |
-| GPU: carga por engine, memória dedicada/compartilhada, driver, tela | PDH `GPU Engine` / `GPU Adapter Memory` |
+| GPU: cada placa separada (integrada e dedicada), carga por engine incluindo CUDA, memória dedicada usada / VRAM total, compartilhada, driver, tela | DXGI (lista as placas e o LUID), PDH `GPU Engine` / `GPU Adapter Memory` |
 | Discos: uso, leitura/escrita, atividade, modelo e saúde | PDH `PhysicalDisk`, `MSFT_PhysicalDisk` |
-| Rede: download/upload, velocidade do link | PDH `Network Interface` |
+| Rede: download/upload, velocidade do link; tipo de conexão (Wi-Fi ou Ethernet), adaptador, IP deste PC, gateway, DNS, rede Wi-Fi (SSID, banda, padrão, sinal) | PDH `Network Interface`, `MSFT_NetAdapter`, `Win32_NetworkAdapterConfiguration`, `netsh wlan` |
 | Processos: top por CPU ou por RAM privada, lista completa, encerrar (fechar ou forçar) | PDH `Process V2`, `taskkill` |
 | Latência de internet, jitter e perda | conexão TCP a `1.1.1.1:443` a cada 3 s |
 | Cotas de IA (Claude, Codex) | veja [Cotas de IA](#cotas-de-ia) |
