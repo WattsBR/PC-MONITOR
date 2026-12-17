@@ -18,8 +18,7 @@ function useDeskMode() {
   const set = React.useCallback((on: boolean) => {
     try { localStorage.setItem(DESK_KEY, on ? "1" : "0"); } catch { /* private mode */ }
     setDesk(on);
-    // Fullscreen needs the click that called us; ignore browsers that refuse it.
-    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    // Fullscreen is opt-in from the panel itself: phones show a browser notice on every entry.
     if (!on && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }, []);
   return [desk, set] as const;

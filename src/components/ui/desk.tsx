@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowDown, ArrowUp, Minimize2, SunMoon } from "lucide-react";
+import { ArrowDown, ArrowUp, Expand, Minimize2, Shrink, SunMoon } from "lucide-react";
 import { Card, CardLabel } from "@/components/ui/card";
 import { AreaChart, CountUp, heat, tempColor } from "@/components/ui/charts";
 import { ProviderQuota } from "@/components/ui/quotas";
@@ -26,6 +26,21 @@ function useWakeLock(active: boolean) {
   return supported;
 }
 
+function useFullscreen() {
+  const supported = typeof document !== "undefined" && !!document.fullscreenEnabled;
+  const [on, setOn] = React.useState(() => !!document.fullscreenElement);
+  React.useEffect(() => {
+    const sync = () => setOn(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const toggle = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    else document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+  };
+  return { supported, on, toggle };
+}
+
 function useClock() {
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
@@ -50,6 +65,7 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
   const h = snap.history;
   const now = useClock();
   const wake = useWakeLock(true);
+  const fs = useFullscreen();
   const m = t.memory;
   const ramPct = ((m.total - m.available) / m.total) * 100;
   const temps = [...(t.sensors ?? []).filter((x) => x.kind === "temperature" && x.value > 0).map((x) => x.value), ...t.thermal.map((z) => z.celsius).filter((c) => c > 0)];
@@ -68,6 +84,17 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
           <span className="font-mono text-2xl font-medium tracking-[-0.04em] tnum">
             {now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </span>
+          {fs.supported && (
+            <button
+              type="button"
+              onClick={fs.toggle}
+              aria-label={fs.on ? "Sair da tela cheia" : "Tela cheia"}
+              title={fs.on ? "Sair da tela cheia" : "Tela cheia (o navegador mostra um aviso por alguns segundos)"}
+              className="inline-flex size-9 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {fs.on ? <Shrink className="size-4" /> : <Expand className="size-4" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={onExit}
@@ -95,13 +122,14 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
           <Big><CountUp value={t.gpu?.load ?? 0} format={pct} /></Big>
           <AreaChart values={h.map((x) => x.gpu)} max={100} colors={["var(--c-violet)", "var(--c-pink)"]} label="GPU" format={pct} axis={false} className="min-h-[50px]" />
         </Tile>
-        <Tile label="Temperatura máx.">
-          <Big className={tmax == null ? "text-muted-foreground" : undefined}>
-            <span style={{ color: tmax != null ? tempColor(tmax) : undefined }}>{tmax != null ? `${num(tmax, 0)}°` : "—"}</span>
-          </Big>
-          <span className="mt-auto text-xs text-muted-foreground">{temps.length} sensor{temps.length === 1 ? "" : "es"}</span>
-        </Tile>
-        <Tile label="Rede">
+        {tmax != null && (
+          <Tile label="Temperatura máx.">
+            <Big><span style={{ color: tempColor(tmax) }}>{num(tmax, 0)}°</span></Big>
+            <span className="mt-auto text-xs text-muted-foreground">{temps.length} sensor{temps.length === 1 ? "" : "es"}</span>
+          </Tile>
+        )}
+        {/* Without temperature sensors, network takes the free slot so the grid has no hole. */}
+        <Tile label="Rede" className={tmax == null ? "col-span-2" : undefined}>
           <div className="flex flex-col gap-1.5 font-mono text-lg font-medium tracking-[-0.04em] tnum sm:text-xl">
             <span className="flex items-center gap-2"><ArrowDown className="size-4 text-c-cyan" />{bits(rx)}</span>
             <span className="flex items-center gap-2"><ArrowUp className="size-4 text-c-pink" />{bits(tx)}</span>
