@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createAuth } from "./auth.mjs";
 import { startQuotas } from "./quotas.mjs";
 import { startPing } from "./ping.mjs";
+import { createProcessControl } from "./processes.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dist");
@@ -29,7 +30,10 @@ const ping = startPing({
   port: Number(process.env.PING_PORT ?? 443),
 });
 
-const state = { static: null, latest: null, history: [], lhm: null, lhmOk: false };
+const state = { static: null, latest: null, history: [], lhm: null, lhmOk: false, procs: { at: 0, list: [] }, agentPid: null };
+// process.ppid is not cached on Windows (each read snapshots every process), so read it once.
+const PARENT_PID = process.ppid;
+const procControl = createProcessControl(() => state.procs, () => [process.pid, PARENT_PID, state.agentPid].filter(Boolean));
 const clients = new Map(); // res -> { ip, since, deviceId }
 
 /* ---------------- sensor agent ---------------- */
@@ -40,6 +44,7 @@ function startAgent() {
     ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(here, "agent.ps1")],
     { windowsHide: true },
   );
+  state.agentPid = ps.pid;
   readline.createInterface({ input: ps.stdout }).on("line", (line) => {
     let msg;
     try { msg = JSON.parse(line); } catch { return; }
@@ -55,8 +60,11 @@ function startAgent() {
   });
 }
 
-function onTick(t) {
+function onTick(tick) {
   const now = Date.now();
+  // The full process list stays on the server (for the "all processes" view); only the top lists are streamed.
+  const { allProcs, ...t } = tick;
+  if (Array.isArray(allProcs)) state.procs = { at: now, list: allProcs };
   const net = (t.net ?? []).reduce((a, n) => ({ rx: a.rx + n.rx, tx: a.tx + n.tx }), { rx: 0, tx: 0 });
   const sample = {
     ...t,
@@ -226,6 +234,18 @@ async function api(req, res, pathname) {
     clients.set(res, { ip: req.socket.remoteAddress?.replace("::ffff:", ""), since: Date.now(), deviceId: who.device?.id ?? null });
     req.on("close", () => clients.delete(res));
     return;
+  }
+
+  if (pathname === "/api/processes" && req.method === "GET") return json(res, 200, procControl.list());
+
+  if (pathname === "/api/processes/kill" && req.method === "POST") {
+    const body = await readJson(req);
+    const r = await procControl.kill(body);
+    const who2 = who.local ? "este PC" : `${who.device.name} (${who.device.ip})`;
+    if (r.status === 200) {
+      console.log(`[processos] ${who2} ${r.force ? "forçou o encerramento de" : "pediu para fechar"} ${r.name}: ${r.ended}/${r.results.length} encerrado(s)`);
+    }
+    return json(res, r.status, r);
   }
 
   // ---- this PC only ----

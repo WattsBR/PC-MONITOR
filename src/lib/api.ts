@@ -1,4 +1,4 @@
-import type { Device, Me } from "@/types";
+import type { Device, KillResult, Me, Proc } from "@/types";
 
 async function call<T>(url: string, init?: RequestInit & { body?: string }): Promise<T> {
   const res = await fetch(url, {
@@ -18,6 +18,9 @@ export const api = {
   startPairing: () => call<{ code: string; expiresAt: number; lan: { name: string; address: string; url: string }[] }>("/api/pair/start", { method: "POST", body: "{}" }),
   cancelPairing: () => call<{ ok: true }>("/api/pair/cancel", { method: "POST", body: "{}" }),
   devices: () => call<{ devices: Device[] }>("/api/devices"),
+  processes: () => call<{ at: number; processes: Proc[] }>("/api/processes"),
+  kill: (p: { pid: number; name: string; force: boolean; all?: boolean }) =>
+    call<KillResult>("/api/processes/kill", { method: "POST", body: JSON.stringify(p) }),
   revoke: (id: string) => call<{ ok: boolean }>(`/api/devices/${id}`, { method: "DELETE", body: "{}" }),
 };
 

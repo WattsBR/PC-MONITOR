@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <script>
   /* ===== Configuração: troque aqui se o repositório ou a versão mudarem ===== */
-  window.PCMON = { repo: "WattsBR/PC-Monitor", version: "1.2.0" };
+  window.PCMON = { repo: "WattsBR/PC-Monitor", version: "1.3.0" };
 </script>
 <style>
   :root {
@@ -261,7 +261,7 @@
       <div class="feat"><div class="ic" style="background:rgba(106,92,255,.14);color:var(--violet)"><svg><use href="#i-spark"/></svg></div><h3>Cotas de IA</h3><p>Quanto você já usou do Claude (Pro/Max) e do Codex na janela de 5 horas e na semana, quando renova e se o ritmo vai estourar antes disso.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(34,211,238,.12);color:var(--cyan)"><svg><use href="#i-phone"/></svg></div><h3>Modo painel de mesa</h3><p>Tela cheia compacta para um celular ou tablet velho fixo na mesa, com relógio. Pode ser adicionado à tela inicial.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-qr"/></svg></div><h3>Pareamento por QR code</h3><p>Só aparelhos que você autorizou veem o painel. Aponte a câmera para o QR no PC e pronto; revogue quando quiser.</p></div>
-      <div class="feat"><div class="ic" style="background:rgba(139,139,148,.14);color:var(--fg)"><svg><use href="#i-list"/></svg></div><h3>Processos</h3><p>Os programas que mais consomem CPU ou RAM, com alternância entre as duas visões.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(139,139,148,.14);color:var(--fg)"><svg><use href="#i-list"/></svg></div><h3>Encerrar processos</h3><p>Veja todos os processos, busque por nome e feche ou force o encerramento de um programa travado direto do celular, sem abrir o Gerenciador de Tarefas.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-lock"/></svg></div><h3>Privado por padrão</h3><p>Sem nuvem, sem conta, sem telemetria. O painel fica na sua rede e a regra de firewall libera só a sub-rede local.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(255,61,165,.12);color:var(--pink)"><svg><use href="#i-net"/></svg></div><h3>Vários aparelhos</h3><p>Celular, tablet, TV ou outro PC ao mesmo tempo, cada um com tema claro ou escuro. O PC mostra quem está conectado.</p></div>
     </div>
@@ -319,6 +319,7 @@ npm run msi</pre>
     <details><summary>Meus dados vão para a internet?</summary><p>Não. O servidor roda no seu PC e só responde a aparelhos da sua rede que você pareou. Não há conta, nuvem nem coleta de uso. As únicas conexões de saída são a consulta da sua cota à Anthropic (com o login do Claude Code, se você o usa) e a medição de latência. Esta página é só a apresentação do projeto e não recebe nada do seu computador.</p></details>
     <details><summary>Como as cotas de IA são lidas?</summary><p>Claude: o PC Monitor usa o login que o Claude Code já guarda no seu PC para consultar o uso na Anthropic a cada 3 minutos; o token é só lido, nunca enviado a outro lugar. Codex: lido dos registros locais que o Codex CLI grava, sem internet, e atualizado sempre que você usa o Codex. A marca em cada barra mostra o ritmo uniforme até a renovação.</p></details>
     <details><summary>Qualquer pessoa no meu Wi-Fi pode ver o painel?</summary><p>Não. Desde a versão 1.2, cada aparelho precisa ser pareado com um código de 6 dígitos que aparece no PC, vale 5 minutos e só funciona uma vez. Você vê e revoga os aparelhos pareados no próprio painel.</p></details>
+    <details><summary>Dá para fechar um programa travado pelo celular?</summary><p>Sim. Toque no processo e escolha <b>Fechar</b> (pede ao programa para fechar) ou <b>Forçar</b> (encerra na hora). Os processos essenciais do Windows ficam protegidos, e programas abertos como administrador não podem ser encerrados por aqui.</p></details>
     <details><summary>Precisa rodar como administrador?</summary><p>Só na instalação, para gravar em Program Files e criar a regra de firewall. A leitura dos sensores funciona com usuário comum.</p></details>
     <details><summary>Funciona com Windows em português?</summary><p>Sim. Os contadores de desempenho são lidos pelos nomes em inglês do próprio Windows, então funciona igual em qualquer idioma.</p></details>
     <details><summary>Por que não aparece a rotação dos coolers?</summary><p>O Windows não expõe RPM de cooler nem a temperatura real do processador sem um driver. Rode o LibreHardwareMonitor como administrador com <i>Options → Remote Web Server</i> ativo e o PC Monitor passa a mostrar coolers, temperaturas e potência automaticamente.</p></details>

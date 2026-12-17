@@ -6,7 +6,7 @@ Painel em tempo real dos recursos deste PC, acessível por qualquer aparelho da 
 
 ## Download
 
-Baixe o instalador **[PCMonitor-1.2.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.2.0-x64.msi)**
+Baixe o instalador **[PCMonitor-1.3.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.3.0-x64.msi)**
 (Windows 10/11 64 bits, ~20 MB; não precisa de Node.js). Todas as versões ficam em [Releases](https://github.com/WattsBR/PC-Monitor/releases).
 
 1. Abra o `.msi` e confirme a permissão de administrador (só na instalação).
@@ -31,6 +31,19 @@ O botão **Modo painel** mostra uma tela compacta em tela cheia, pensada para um
 CPU, RAM, GPU, temperatura, rede, latência, bateria e cotas de IA, com relógio. A escolha fica salva no aparelho.
 O painel pode ser adicionado à tela inicial (manifesto PWA). Manter a tela acesa automaticamente só funciona em
 conexão segura (no próprio PC); no celular, aumente o tempo de tela do aparelho.
+
+## Encerrar processos
+
+Clique num processo do cartão **Processos** (ou em **Todos os processos**, com busca e agrupamento por nome) para encerrá-lo
+do PC ou de um aparelho pareado, sem abrir o Gerenciador de Tarefas:
+
+- **Fechar** pede ao programa para fechar, como clicar no X (ele pode perguntar se você quer salvar);
+- **Forçar** encerra na hora, junto com os processos filhos; com vários processos de mesmo nome, dá para forçar todos de uma vez.
+
+Ficam bloqueados os processos essenciais do Windows (System, csrss, winlogon, lsass, svchost, dwm, antivírus…) e o próprio
+PC Monitor. Antes de encerrar, o servidor confere se o PID ainda pertence ao mesmo programa. Processos abertos como
+administrador não podem ser encerrados, porque o PC Monitor roda como usuário comum. Cada encerramento fica registrado no
+log do servidor, com o aparelho que pediu.
 
 ## Cotas de IA
 
@@ -89,7 +102,7 @@ Log do servidor: `%LOCALAPPDATA%\PC Monitor\server.log`. Instalação silenciosa
 | GPU: carga por engine, memória dedicada/compartilhada, driver, tela | PDH `GPU Engine` / `GPU Adapter Memory` |
 | Discos: uso, leitura/escrita, atividade, modelo e saúde | PDH `PhysicalDisk`, `MSFT_PhysicalDisk` |
 | Rede: download/upload, velocidade do link | PDH `Network Interface` |
-| Processos: top por CPU ou por RAM privada (alternável no cartão) | PDH `Process V2` |
+| Processos: top por CPU ou por RAM privada, lista completa, encerrar (fechar ou forçar) | PDH `Process V2`, `taskkill` |
 | Latência de internet, jitter e perda | conexão TCP a `1.1.1.1:443` a cada 3 s |
 | Cotas de IA (Claude, Codex) | veja [Cotas de IA](#cotas-de-ia) |
 
@@ -118,6 +131,7 @@ server/index.mjs        servidor HTTP + SSE (/api/stream, /api/snapshot), sem de
 server/auth.mjs         pareamento de aparelhos (código + cookie), checagens de origem
 server/quotas.mjs       cotas de IA (Claude via OAuth do Claude Code, Codex via logs locais)
 server/ping.mjs         latência TCP
+server/processes.mjs    encerrar processos (lista de protegidos, checagem de PID)
 server/agent.ps1        coletor de sensores (uma linha JSON por amostra)
 public/                 manifesto PWA, ícones e service worker
 src/components/ui/      card, gráficos SVG e o painel (system-bento.tsx)

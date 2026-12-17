@@ -257,6 +257,7 @@ while ($true) {
     gpu = $gpu
     processes = $processes
     topMem = $topMem
+    allProcs = $procs
     processCount = $procs.Count
     powerPlan = $slow.plan
     sampleMs = $sampleMs

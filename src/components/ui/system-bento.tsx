@@ -1,14 +1,15 @@
 import * as React from "react";
 import {
   ArrowDown, ArrowUp, BatteryCharging, BatteryFull, BatteryMedium, Cpu, Fan, HardDrive, Moon,
-  Maximize2, MemoryStick, Plug, QrCode, RefreshCw, Sun, Thermometer, Unlink, Users, Wifi, WifiOff,
+  ListTree, Maximize2, MemoryStick, Plug, QrCode, RefreshCw, Sun, Thermometer, Unlink, Users, Wifi, WifiOff, XCircle,
 } from "lucide-react";
 import { BigValue, Card, CardHeader, CardLabel, KV, Pill } from "@/components/ui/card";
 import { AreaChart, CountUp, Meter, MirrorWave, Ring, heat, tempColor, useTip } from "@/components/ui/charts";
 import { bits, bytes, clamp, cn, duration, num, rate } from "@/lib/utils";
 import { QuotasCard } from "@/components/ui/quotas";
+import { AllProcessesDialog, EndProcessDialog } from "@/components/ui/process-control";
 import { api } from "@/lib/api";
-import type { Me, Sensor, Snapshot, StaticInfo, Tick } from "@/types";
+import type { Me, Proc, Sensor, Snapshot, StaticInfo, Tick } from "@/types";
 
 const pct = (v: number) => `${num(v, 0)}%`;
 const ghz = (mhz: number) => `${num(mhz / 1000, 2)} GHz`;
@@ -576,6 +577,8 @@ function NetworkCard({ t, history, lan, className }: { t: Tick; history: Snapsho
 
 function ProcessesCard({ t, className }: { t: Tick; className?: string }) {
   const [by, setBy] = React.useState<"cpu" | "mem">("cpu");
+  const [pick, setPick] = React.useState<Proc | null>(null);
+  const [all, setAll] = React.useState(false);
   const list = by === "cpu" ? t.processes : t.topMem ?? [];
   const total = t.memory.total;
   return (
@@ -611,9 +614,17 @@ function ProcessesCard({ t, className }: { t: Tick; className?: string }) {
         </thead>
         <tbody>
           {list.map((p) => (
-            <tr key={p.pid} className="border-t border-border">
-              <td className="py-[9px] pr-2" title={`PID ${p.pid}`}>
-                <div className="truncate">{p.name}</div>
+            <tr key={p.pid} className="group cursor-pointer border-t border-border hover:bg-muted/50" onClick={() => setPick(p)}>
+              <td className="py-[9px] pr-2" title={`PID ${p.pid} · clique para encerrar`}>
+                <button
+                  type="button"
+                  className="flex w-full min-w-0 items-center gap-1.5 text-left outline-none focus-visible:underline"
+                  onClick={(e) => { e.stopPropagation(); setPick(p); }}
+                  aria-label={`Encerrar ${p.name} (PID ${p.pid})`}
+                >
+                  <span className="truncate">{p.name}</span>
+                  <XCircle className="size-3.5 shrink-0 text-c-orange opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
+                </button>
                 {by === "mem" && <Meter value={(p.mem / Math.max(1, list[0]?.mem ?? 1)) * 100} color="var(--c-violet)" height={3} className="mt-1" />}
               </td>
               <td className="py-[9px] text-right font-mono tnum" style={{ color: p.cpu > 10 ? "var(--c-orange)" : undefined }}>{num(p.cpu, 1)}%</td>
@@ -627,6 +638,16 @@ function ProcessesCard({ t, className }: { t: Tick; className?: string }) {
           ))}
         </tbody>
       </table>
+      <button
+        type="button"
+        onClick={() => setAll(true)}
+        className="mt-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border text-[13px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ListTree className="size-3.5" />
+        Todos os {t.processCount} processos · encerrar
+      </button>
+      {pick && <EndProcessDialog proc={pick} onClose={() => setPick(null)} />}
+      {all && <AllProcessesDialog onClose={() => setAll(false)} />}
     </Card>
   );
 }

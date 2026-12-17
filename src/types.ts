@@ -11,7 +11,9 @@ export type StaticInfo = {
   };
 };
 
-export type Proc = { pid: number; name: string; cpu: number; mem: number };
+export type Proc = { pid: number; name: string; cpu: number; mem: number; protected?: boolean };
+
+export type KillResult = { name: string; force: boolean; ended: number; results: { pid: number; ok: boolean; error?: string }[] };
 
 export type Sensor = { hardware: string; group: string; name: string; value: number; unit: string; kind: string };
 
