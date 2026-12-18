@@ -491,7 +491,18 @@ function ThermalsCard({ t, lhmUrl, lhmOn, className }: { t: Tick; lhmUrl: string
           title={`Rode o LibreHardwareMonitor como administrador com Options → Remote Web Server ativo; o PC Monitor lê ${lhmUrl}.`}
         >
           <Fan className="mt-0.5 size-3.5 shrink-0" />
-          <span>Coolers e temperatura real de CPU, GPU e SSD: instale o <b className="font-medium text-foreground">LibreHardwareMonitor</b>.</span>
+          <span>
+            Coolers e temperatura real de CPU, GPU e SSD: instale o{" "}
+            <a
+              href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
+            >
+              LibreHardwareMonitor
+            </a>
+            , rode como administrador e ative <i>Options → Remote Web Server</i>.
+          </span>
         </p>
       )}
     </Card>

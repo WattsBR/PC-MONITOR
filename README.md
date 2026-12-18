@@ -112,7 +112,7 @@ Tudo funciona sem administrador e em Windows de qualquer idioma (contadores em i
 
 O Windows não expõe RPM de cooler nem a temperatura do die sem um driver. Para isso:
 
-1. Baixe o [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases) e rode **como administrador**.
+1. Baixe o [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest) (use o link oficial no GitHub) e rode **como administrador**.
 2. Em *Options → Remote Web Server*, ative (porta padrão 8085).
 
 O servidor detecta automaticamente `http://127.0.0.1:8085/data.json` e o painel passa a mostrar coolers, temperaturas de CPU/GPU/SSD e potência.
