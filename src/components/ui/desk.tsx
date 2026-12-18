@@ -4,6 +4,7 @@ import { Card, CardLabel } from "@/components/ui/card";
 import { AreaChart, CountUp, heat, tempColor } from "@/components/ui/charts";
 import { ProviderQuota } from "@/components/ui/quotas";
 import { bits, bytes, cn, num } from "@/lib/utils";
+import { lhmReadings } from "@/lib/sensors";
 import { netTypeLabel, primaryAdapter } from "@/lib/net";
 import type { Snapshot } from "@/types";
 
@@ -69,7 +70,7 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
   const fs = useFullscreen();
   const m = t.memory;
   const ramPct = ((m.total - m.available) / m.total) * 100;
-  const temps = [...(t.sensors ?? []).filter((x) => x.kind === "temperature" && x.value > 0).map((x) => x.value), ...t.thermal.map((z) => z.celsius).filter((c) => c > 0)];
+  const temps = [...lhmReadings(t.sensors ?? []).map((x) => x.value), ...t.thermal.map((z) => z.celsius).filter((c) => c > 0)];
   const tmax = temps.length ? Math.max(...temps) : null;
   const rx = t.net.reduce((a, n) => a + n.rx, 0), tx = t.net.reduce((a, n) => a + n.tx, 0);
   const pa = primaryAdapter(t, snap.lan);

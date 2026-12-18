@@ -4,6 +4,7 @@ import {
   ListTree, Maximize2, MemoryStick, Plug, QrCode, RefreshCw, Sun, Thermometer, Unlink, Users, Wifi, WifiOff, XCircle,
 } from "lucide-react";
 import { BigValue, Card, CardHeader, CardLabel, KV, Pill } from "@/components/ui/card";
+import { lhmReadings } from "@/lib/sensors";
 import { linkSpeed, netTypeIcon, netTypeLabel, primaryAdapter, wifiSummary } from "@/lib/net";
 import { AreaChart, CountUp, Meter, MirrorWave, Ring, heat, tempColor, useTip } from "@/components/ui/charts";
 import { bits, bytes, clamp, cn, duration, num, rate } from "@/lib/utils";
@@ -389,7 +390,8 @@ const ZONE_NAMES: [RegExp, string][] = [
   [/ext|amb|loc/i, "Ar interno"], [/fan/i, "Ventoinha"],
 ];
 const LHM_NAMES: [RegExp, string][] = [
-  [/^cpu package$/i, "Processador (encapsulamento)"], [/tctl|tdie|^core \(|^cpu core$/i, "Processador (núcleo)"],
+  [/^cpu package$/i, "Processador (encapsulamento)"], [/tctl|tdie|^core \(|^cpu core$/i, "Processador"],
+  [/^gpu vr soc$/i, "Placa de vídeo (regulador de tensão)"], [/^gpu vr mem$/i, "Placa de vídeo (regulador da memória)"],
   [/^core max$/i, "Processador (núcleo mais quente)"], [/^core average$/i, "Processador (média dos núcleos)"],
   [/^gpu core$/i, "Placa de vídeo (núcleo)"], [/hot ?spot/i, "Placa de vídeo (ponto mais quente)"],
   [/^gpu memory|memory junction/i, "Memória da placa de vídeo"], [/^temperature( #?\d+)?$/i, ""],
@@ -404,16 +406,19 @@ function zoneLabels(zones: Tick["thermal"]) {
 }
 
 function sensorLabel(x: Sensor) {
+  const dimm = x.name.match(/^DIMM #?(\d+)$/i);
+  if (dimm) return `Memória RAM · pente ${Number(dimm[1]) + 1}`;
+  if (/composite/i.test(x.name)) return `Disco · ${x.hardware}`;
   const hit = LHM_NAMES.find(([re]) => re.test(x.name));
   if (!hit) return x.name;
   // Generic names ("Temperature") take the hardware's name instead, e.g. the SSD model.
   return hit[1] || x.hardware;
 }
 
-function ThermalsCard({ t, lhmUrl, className }: { t: Tick; lhmUrl: string; className?: string }) {
+function ThermalsCard({ t, lhmUrl, lhmOn, className }: { t: Tick; lhmUrl: string; lhmOn: boolean; className?: string }) {
   const tip = useTip();
   const sensors = t.sensors ?? [];
-  const lhmTemps = sensors.filter((x) => x.kind === "temperature" && x.value > 0);
+  const lhmTemps = lhmReadings(sensors);
   const fans = sensors.filter((x) => x.kind === "fan");
   const maxRpm = React.useRef(4000);
   for (const f of fans) maxRpm.current = Math.max(maxRpm.current, f.value);
@@ -475,6 +480,11 @@ function ThermalsCard({ t, lhmUrl, className }: { t: Tick; lhmUrl: string; class
             </div>
           ))}
         </div>
+      ) : lhmOn ? (
+        <p className="mt-auto flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+          <Fan className="mt-0.5 size-3.5 shrink-0" />
+          <span>LibreHardwareMonitor conectado. Nenhum cooler informado, o que é comum em notebooks, onde o fabricante controla as ventoinhas.</span>
+        </p>
       ) : (
         <p
           className="mt-auto flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
@@ -876,7 +886,7 @@ export function SystemBento({ snap, connected, me, onDesk, onPair }: { snap: Sna
         {/* Desktops have no battery: network and temperatures split the row instead of leaving an empty card. */}
         <NetworkCard t={t} history={snap.history} lan={snap.lan} className={cn("col-span-12 md:col-span-6", t.battery ? "xl:col-span-5" : "xl:col-span-7", e(3))} />
         {t.battery && <BatteryCard s={s} t={t} className={cn("col-span-12 md:col-span-6 xl:col-span-4", e(4))} />}
-        <ThermalsCard t={t} lhmUrl={snap.lhm.url} className={cn("col-span-12", t.battery ? "xl:col-span-3" : "md:col-span-6 xl:col-span-5", e(4))} />
+        <ThermalsCard t={t} lhmUrl={snap.lhm.url} lhmOn={snap.lhm.connected} className={cn("col-span-12", t.battery ? "xl:col-span-3" : "md:col-span-6 xl:col-span-5", e(4))} />
         <QuotasCard t={t} className={cn("col-span-12", e(0))} />
         <SystemStrip s={s} t={t} snap={snap} version={me.version} className={cn("col-span-12", e(4))} />
       </div>
