@@ -10,6 +10,10 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
+- **[abfa]** Correção: o gráfico de cada GPU (no painel e no modo painel) caía para 0 % depois de 90 segundos
+  com a página aberta. O navegador montava os pontos novos do histórico sem o uso por placa (`gpuBy`), que só
+  vinha no carregamento inicial (`src/hooks/use-system-stream.ts`).
+
 - **[abfa]** `npm run dev` respeita a variável `PORT`: o proxy de `/api` do Vite (`vite.config.ts`) passou a usar a
   mesma porta do servidor, em vez de 5050 fixo. Assim dá para desenvolver com o PC Monitor instalado rodando na 5050:
   `set PORT=5051 && npm run dev` (cmd) ou `$env:PORT=5051; npm run dev` (PowerShell). Sem `PORT`, nada muda.

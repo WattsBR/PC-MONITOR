@@ -28,6 +28,8 @@ export function useSystemStream(enabled = true) {
         const net = t.net.reduce((a, n) => ({ rx: a.rx + n.rx, tx: a.tx + n.tx }), { rx: 0, tx: 0 });
         const point: HistoryPoint = {
           at: t.at, cpu: t.cpu.load, mhz: t.cpu.mhz, gpu: t.gpu?.load ?? 0,
+          // Same per-GPU history the server keeps (server/index.mjs onTick); without it each card's chart drops to 0.
+          gpuBy: Object.fromEntries((t.gpuList ?? []).map((g) => [g.luid, g.load])),
           mem: (1 - t.memory.available / t.memory.total) * 100,
           commit: t.memory.commitLimit ? (t.memory.committed / t.memory.commitLimit) * 100 : 0,
           ping: t.ping?.ms ?? null, ...net,
