@@ -2,6 +2,7 @@ import * as React from "react";
 import qrcode from "qrcode-generator";
 import { Check, Laptop, Loader2, RefreshCw, ShieldCheck, Smartphone, Trash2, X } from "lucide-react";
 import { api, guessDeviceName } from "@/lib/api";
+import { defaultPairIndex, deviceVia } from "@/lib/net";
 import { cn } from "@/lib/utils";
 import type { Device } from "@/types";
 
@@ -122,7 +123,8 @@ const ago = (t: number) => {
 
 export function PairDialog({ onClose }: { onClose: () => void }) {
   const [pairing, setPairing] = React.useState<Awaited<ReturnType<typeof api.startPairing>> | null>(null);
-  const [lanIdx, setLanIdx] = React.useState(0);
+  // null = automático: o Tailscale, se o PC tiver (defaultPairIndex); um número = o que o usuário escolheu em "Rede".
+  const [lanChoice, setLanChoice] = React.useState<number | null>(null);
   const [devices, setDevices] = React.useState<Device[] | null>(null);
   const [justPaired, setJustPaired] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -164,6 +166,8 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
   }, [start, loadDevices, onClose]);
 
   const lan = pairing?.lan ?? [];
+  const lanIdx = lanChoice !== null && lanChoice < lan.length ? lanChoice : defaultPairIndex(lan);
+  const hasTailscale = lan.some((a) => a.kind === "tailscale");
   const url = lan[lanIdx] && pairing ? `${lan[lanIdx].url}/?pair=${pairing.code}` : null;
   const viaTailscale = lan[lanIdx]?.kind === "tailscale";
   const left = pairing ? Math.max(0, Math.round((pairing.expiresAt - now) / 1000)) : 0;
@@ -208,11 +212,14 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
             <ol className="flex flex-col gap-2 text-[13px] leading-relaxed text-muted-foreground">
               {viaTailscale ? (
                 <li>
-                  <b className="text-foreground">1.</b> Ligue o Tailscale no celular, na mesma conta deste PC. Funciona de qualquer lugar,
-                  inclusive em casa: pareando por aqui, o aparelho não precisa parear de novo pela rede local.
+                  <b className="text-foreground">1.</b> Ligue o Tailscale no celular, na mesma conta deste PC. Assim o painel abre
+                  em casa e na rua, com um pareamento só.
                 </li>
               ) : (
-                <li><b className="text-foreground">1.</b> Conecte o celular na mesma rede Wi-Fi deste PC.</li>
+                <li>
+                  <b className="text-foreground">1.</b> Conecte o celular na mesma rede Wi-Fi deste PC.
+                  {hasTailscale && " Por este endereço o painel só abre em casa; para usar também na rua, escolha Tailscale em Rede."}
+                </li>
               )}
               <li><b className="text-foreground">2.</b> Aponte a câmera para o QR code e abra o link.</li>
               <li><b className="text-foreground">3.</b> Ou abra <span className="font-mono text-foreground">{lan[lanIdx]?.url.replace("http://", "") ?? "…"}</span> e digite o código:</li>
@@ -228,10 +235,10 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
             {lan.length > 1 && (
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 Rede
-                <select className="h-8 rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground" value={lanIdx} onChange={(e) => setLanIdx(Number(e.target.value))}>
+                <select className="h-8 rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground" value={lanIdx} onChange={(e) => setLanChoice(Number(e.target.value))}>
                   {lan.map((a, i) => (
                     <option key={a.address} value={i}>
-                      {a.kind === "tailscale" ? `Tailscale (de qualquer lugar) · ${a.address}` : `${a.address} · ${a.name}`}
+                      {a.kind === "tailscale" ? `Tailscale · em casa e na rua · ${a.address}` : `Só em casa · ${a.address} · ${a.name}`}
                     </option>
                   ))}
                 </select>
@@ -256,6 +263,9 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 truncate text-[13px]">
                         {d.name}
+                        <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                          {deviceVia(d.ip) === "tailscale" ? "Tailscale" : "rede de casa"}
+                        </span>
                         {d.online && <span className="rounded-md bg-c-green/15 px-1.5 py-0.5 text-[10px] font-semibold text-c-green">conectado</span>}
                       </div>
                       <div className="font-mono text-[11px] text-muted-foreground">{d.ip} · visto {ago(d.lastSeen)} · pareado em {new Date(d.created).toLocaleDateString("pt-BR")}</div>

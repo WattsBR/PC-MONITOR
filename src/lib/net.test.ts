@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { primaryAdapter, wifiSummary } from "@/lib/net";
+import { defaultPairIndex, deviceVia, primaryAdapter, wifiSummary } from "@/lib/net";
 import type { NetAdapter, Snapshot, Tick } from "@/types";
 
 const adapter = (o: Partial<NetAdapter>): NetAdapter => ({
@@ -34,4 +34,19 @@ test("older agents without adapter details", () => {
 test("Wi-Fi summary skips what the driver did not report", () => {
   expect(wifiSummary({ ssid: "redemesh2", band: "5 GHz", radio: "802.11ax", signal: 88 })).toBe("redemesh2 · 5 GHz · 802.11ax · sinal 88%");
   expect(wifiSummary({ ssid: "casa" })).toBe("casa");
+});
+
+test("pairing opens on the Tailscale address when the PC has one", () => {
+  expect(defaultPairIndex([{ kind: "lan" }, { kind: "tailscale" }])).toBe(1);
+  expect(defaultPairIndex([{ kind: "lan" }, { kind: "lan" }])).toBe(0);
+  expect(defaultPairIndex([{}])).toBe(0);
+  expect(defaultPairIndex([])).toBe(0);
+});
+
+test("paired devices are told apart by how they reach the PC", () => {
+  expect(deviceVia("100.111.117.35")).toBe("tailscale");
+  expect(deviceVia("::ffff:100.64.0.1")).toBe("tailscale");
+  expect(deviceVia("100.128.0.1")).toBe("lan");
+  expect(deviceVia("192.168.0.106")).toBe("lan");
+  expect(deviceVia("::ffff:192.168.0.106")).toBe("lan");
 });
