@@ -12,6 +12,15 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 (nada ainda)
 
+## 1.8.1 · 19/12/2026
+
+- **[abfa]** Renomear aparelho pareado (janela *Parear aparelho*, botão **Renomear** ao lado de **Revogar**): o nome vira
+  um campo; Enter salva, Esc cancela. Útil quando vários aparelhos têm o mesmo nome, como os iPhones pareados antes da
+  1.7.0, que não sabiam separar o Safari do ícone da Tela de Início. Rota `PATCH /api/devices/<id>`, só neste PC; a
+  troca vai para o log (`[pareamento] aparelho renomeado: …`).
+- **[abfa]** Nome de aparelho, no pareamento e ao renomear, fica numa linha só: quebras de linha e caracteres de controle
+  viram espaço (`server/auth.mjs`, `cleanName`). Antes, um nome com quebra de linha ia assim para a lista e para o log.
+
 ## 1.8.0 · 19/12/2026
 
 Os alertas do PC chegam no celular como notificação, mesmo com o app fechado.

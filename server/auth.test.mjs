@@ -195,3 +195,34 @@ describe("avisos no celular (inscrição de push por aparelho)", () => {
     expect(auth.setPush("naoexiste", sub)).toBe(false);
   });
 });
+
+describe("renomear aparelho", () => {
+  test("troca o nome, guarda no disco e devolve o anterior", () => {
+    const auth = createAuth(dir);
+    const { device } = auth.pair(phone(), auth.startPairing().code, "iPhone");
+    expect(auth.rename(device.id, "  iPhone (Tela de Início)  ")).toEqual({ ok: true, before: "iPhone", name: "iPhone (Tela de Início)" });
+    expect(createAuth(dir).list()[0].name).toBe("iPhone (Tela de Início)");
+  });
+
+  test("uma linha só, sem caracteres de controle, até 60 caracteres", () => {
+    const auth = createAuth(dir);
+    const { device } = auth.pair(phone(), auth.startPairing().code, "A");
+    expect(auth.rename(device.id, "Celular\n\tda   sala\u0000").name).toBe("Celular da sala");
+    expect(auth.rename(device.id, "x".repeat(80)).name).toHaveLength(60);
+  });
+
+  test("nome vazio ou aparelho inexistente são recusados", () => {
+    const auth = createAuth(dir);
+    const { device } = auth.pair(phone(), auth.startPairing().code, "A");
+    expect(auth.rename(device.id, "   ")).toMatchObject({ ok: false, status: 400 });
+    expect(auth.rename(device.id, undefined)).toMatchObject({ ok: false, status: 400 });
+    expect(auth.rename("naoexiste", "B")).toMatchObject({ ok: false, status: 404 });
+    expect(auth.list()[0].name).toBe("A");
+  });
+
+  test("o pareamento também limpa o nome sugerido", () => {
+    const auth = createAuth(dir);
+    expect(auth.pair(phone(), auth.startPairing().code, "Meu\ncelular").device.name).toBe("Meu celular");
+    expect(auth.pair(phone(), auth.startPairing().code, "\n\t").device.name).toBe("Aparelho");
+  });
+});

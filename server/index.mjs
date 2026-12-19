@@ -337,6 +337,14 @@ async function api(req, res, pathname) {
     return json(res, 200, { devices: auth.list().map((d) => ({ ...d, online: online.has(d.id) })) });
   }
   const m = pathname.match(/^\/api\/devices\/([0-9a-f]+)$/);
+  if (m && req.method === "PATCH") {
+    const body = await bodyOf(req, res);
+    if (!body) return;
+    const r = auth.rename(m[1], body.name);
+    if (!r.ok) return json(res, r.status, { error: r.error });
+    console.log(`[pareamento] aparelho renomeado: ${r.before} → ${r.name}`);
+    return json(res, 200, { ok: true, name: r.name });
+  }
   if (m && req.method === "DELETE") {
     const ok = auth.revoke(m[1]);
     dropDevice(m[1]);

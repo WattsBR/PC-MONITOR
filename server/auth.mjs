@@ -12,6 +12,8 @@ const IP_WINDOW_MS = 60_000;
 const IP_MAX_TRIES = 10;
 
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
+/** Nome de aparelho: uma linha, sem caracteres de controle, até 60 caracteres. */
+const cleanName = (s) => String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 
 // Cabeçalhos que um proxy põe no pedido. O Tailscale Serve sempre acrescenta x-forwarded-* e tailscale-*, e repassa o
 // Host que o aparelho mandar: sem esta checagem, um aparelho da tailnet com "Host: localhost" passaria por "este PC".
@@ -120,7 +122,7 @@ export function createAuth(dataDir) {
     const key = crypto.randomBytes(32).toString("base64url");
     const device = {
       id: crypto.randomBytes(6).toString("hex"),
-      name: String(name ?? "").trim().slice(0, 60) || "Aparelho",
+      name: cleanName(name) || "Aparelho",
       hash: sha(key),
       created: Date.now(),
       lastSeen: Date.now(),
@@ -156,6 +158,18 @@ export function createAuth(dataDir) {
   /** Aparelhos com avisos ligados: [{ id, name, push }]. */
   const pushTargets = () => devices.filter((d) => d.push).map(({ id, name, push }) => ({ id, name, push }));
 
+  /** Novo nome para um aparelho pareado: { ok, device? , error? }. */
+  function rename(id, name) {
+    const device = devices.find((d) => d.id === id);
+    if (!device) return { ok: false, status: 404, error: "Aparelho não encontrado." };
+    const clean = cleanName(name);
+    if (!clean) return { ok: false, status: 400, error: "Digite um nome." };
+    const before = device.name;
+    device.name = clean;
+    save();
+    return { ok: true, before, name: clean };
+  }
+
   function revoke(id) {
     const before = devices.length;
     devices = devices.filter((d) => d.id !== id);
@@ -164,7 +178,7 @@ export function createAuth(dataDir) {
   }
 
   return {
-    identify, isLocal, sameOrigin, startPairing, cancelPairing, pair, list, revoke, setPush, pushTargets,
+    identify, isLocal, sameOrigin, startPairing, cancelPairing, pair, list, rename, revoke, setPush, pushTargets,
     pairingActive: () => !!pending && Date.now() < pending.expiresAt,
     clearCookie: `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`,
   };

@@ -1,6 +1,6 @@
 import * as React from "react";
 import qrcode from "qrcode-generator";
-import { BellRing, Check, ExternalLink, Laptop, Loader2, Lock, RefreshCw, Share, ShieldCheck, Smartphone, Trash2, TriangleAlert, X } from "lucide-react";
+import { BellRing, Check, ExternalLink, Pencil, Laptop, Loader2, Lock, RefreshCw, Share, ShieldCheck, Smartphone, Trash2, TriangleAlert, X } from "lucide-react";
 import { api, guessDeviceName, isIOS, isStandalone } from "@/lib/api";
 import { defaultPairIndex, deviceVia } from "@/lib/net";
 import { cn } from "@/lib/utils";
@@ -142,6 +142,7 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
   const [ts, setTs] = React.useState<TailscaleInfo | null>(null);
   const [tsBusy, setTsBusy] = React.useState(false);
   const [tsError, setTsError] = React.useState<string | null>(null);
+  const [renaming, setRenaming] = React.useState<string | null>(null); // id do aparelho com o nome em edição
   const known = React.useRef<Set<string> | null>(null);
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
 
@@ -297,6 +298,14 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
                 return (
                   <li key={d.id} className="flex items-center gap-3 border-t border-border py-2.5">
                     <Icon className="size-4 shrink-0 text-muted-foreground" />
+                    {renaming === d.id ? (
+                      <RenameField
+                        initial={d.name}
+                        onCancel={() => setRenaming(null)}
+                        onSave={async (name) => { await api.renameDevice(d.id, name); setRenaming(null); loadDevices(); }}
+                      />
+                    ) : (
+                    <>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 truncate text-[13px]">
                         {d.name}
@@ -308,6 +317,9 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
                       </div>
                       <div className="font-mono text-[11px] text-muted-foreground">{d.ip} · visto {ago(d.lastSeen)} · pareado em {new Date(d.created).toLocaleDateString("pt-BR")}</div>
                     </div>
+                    <button type="button" className={ghostBtn} onClick={() => setRenaming(d.id)} aria-label={`Renomear ${d.name}`}>
+                      <Pencil className="size-3.5" />Renomear
+                    </button>
                     <button
                       type="button"
                       className={cn(ghostBtn, "hover:border-destructive/50 hover:text-destructive")}
@@ -316,6 +328,8 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
                     >
                       <Trash2 className="size-3.5" />Revogar
                     </button>
+                    </>
+                    )}
                   </li>
                 );
               })}
@@ -324,6 +338,41 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Nome de um aparelho pareado em edição: Enter salva, Esc cancela (sem fechar a janela). */
+function RenameField({ initial, onSave, onCancel }: { initial: string; onSave: (name: string) => Promise<void>; onCancel: () => void }) {
+  const [value, setValue] = React.useState(initial);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const save = async () => {
+    const name = value.trim();
+    if (!name) return setError("Digite um nome.");
+    if (name === initial) return onCancel();
+    setBusy(true);
+    try { await onSave(name); } catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+  return (
+    <form className="flex min-w-0 flex-1 flex-col gap-1" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <div className="flex min-w-0 items-center gap-2">
+        <input
+          autoFocus
+          className={cn(field, "h-9 min-w-0 flex-1 text-[13px] text-foreground")}
+          value={value}
+          maxLength={60}
+          aria-label="Novo nome do aparelho"
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => { setValue(e.target.value); setError(null); }}
+          onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}
+        />
+        <button type="submit" className={cn(ghostBtn, "text-foreground")} disabled={busy}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5 text-c-green" />}Salvar
+        </button>
+        <button type="button" className={ghostBtn} onClick={onCancel} disabled={busy}>Cancelar</button>
+      </div>
+      {error && <p role="alert" className="text-[12px] text-destructive">{error}</p>}
+    </form>
   );
 }
 
