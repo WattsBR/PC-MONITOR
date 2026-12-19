@@ -108,6 +108,9 @@ export type Snapshot = {
   static: StaticInfo | null;
   latest: Tick | null;
   history: HistoryPoint[];
-  lan: { name: string; address: string; url: string }[];
+  lan: LanAddress[];
   lhm: { url: string; connected: boolean };
 };
+
+/** Addresses other devices can open, local network first; `kind` is missing on servers before Tailscale support. */
+export type LanAddress = { name: string; address: string; url: string; kind?: "lan" | "tailscale" };

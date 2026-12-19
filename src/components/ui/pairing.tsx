@@ -165,6 +165,7 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
 
   const lan = pairing?.lan ?? [];
   const url = lan[lanIdx] && pairing ? `${lan[lanIdx].url}/?pair=${pairing.code}` : null;
+  const viaTailscale = lan[lanIdx]?.kind === "tailscale";
   const left = pairing ? Math.max(0, Math.round((pairing.expiresAt - now) / 1000)) : 0;
   const expired = !!pairing && left === 0;
 
@@ -205,7 +206,14 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
 
           <div className="flex min-w-0 flex-col gap-4">
             <ol className="flex flex-col gap-2 text-[13px] leading-relaxed text-muted-foreground">
-              <li><b className="text-foreground">1.</b> Conecte o celular na mesma rede Wi-Fi deste PC.</li>
+              {viaTailscale ? (
+                <li>
+                  <b className="text-foreground">1.</b> Ligue o Tailscale no celular, na mesma conta deste PC. Funciona de qualquer lugar,
+                  inclusive em casa: pareando por aqui, o aparelho não precisa parear de novo pela rede local.
+                </li>
+              ) : (
+                <li><b className="text-foreground">1.</b> Conecte o celular na mesma rede Wi-Fi deste PC.</li>
+              )}
               <li><b className="text-foreground">2.</b> Aponte a câmera para o QR code e abra o link.</li>
               <li><b className="text-foreground">3.</b> Ou abra <span className="font-mono text-foreground">{lan[lanIdx]?.url.replace("http://", "") ?? "…"}</span> e digite o código:</li>
             </ol>
@@ -221,7 +229,11 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 Rede
                 <select className="h-8 rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground" value={lanIdx} onChange={(e) => setLanIdx(Number(e.target.value))}>
-                  {lan.map((a, i) => <option key={a.address} value={i}>{a.address} · {a.name}</option>)}
+                  {lan.map((a, i) => (
+                    <option key={a.address} value={i}>
+                      {a.kind === "tailscale" ? `Tailscale (de qualquer lugar) · ${a.address}` : `${a.address} · ${a.name}`}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}

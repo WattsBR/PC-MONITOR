@@ -10,6 +10,11 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
+- **[abfa]** Acesso pelo Tailscale, de fora de casa: o servidor passa a listar o endereço `100.x` da placa "Tailscale"
+  (depois dos endereços da rede local, marcado com `kind: "tailscale"`), e o diálogo *Parear aparelho* oferece
+  "Tailscale (de qualquer lugar)", com QR code e instruções próprias. O firewall não muda: a regra atual do MSI já
+  deixa os aparelhos do Tailscale passarem. O pareamento continua obrigatório. Seção *Acesso de fora de casa* no README.
+
 - **[abfa]** Alertas: temperatura alta, RAM quase esgotada, disco quase cheio e cota de IA no fim. O servidor avalia a
   cada amostra (`server/alerts.mjs`), mesmo sem painel aberto; o aviso aparece no topo do painel e do modo painel
   (`src/components/ui/alerts.tsx`) e como notificação do Windows pela bandeja, que consulta a nova rota `/api/alerts`.
