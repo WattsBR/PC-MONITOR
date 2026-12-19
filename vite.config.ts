@@ -10,6 +10,7 @@ export default defineConfig({
     host: true,
     // Keep the browser's Host header: the server only trusts requests that reach it as localhost,
     // so a phone opening the dev server over the LAN still has to pair.
-    proxy: { "/api": { target: "http://localhost:5050", changeOrigin: false } },
+    // PORT is shared with server/index.mjs, so `PORT=5051 npm run dev` works next to an installed copy on 5050.
+    proxy: { "/api": { target: `http://localhost:${process.env.PORT || 5050}`, changeOrigin: false } },
   },
 });

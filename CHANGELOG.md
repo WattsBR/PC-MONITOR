@@ -1,0 +1,51 @@
+# Histórico de mudanças
+
+Quem fez cada mudança:
+
+- **Walter** (`WattsBR`): criador do projeto, autor de todas as versões até a 1.4.1.
+- **abfa**: colaborador a partir da 1.4.1. Toda mudança dele leva a marca **[abfa]**, aqui e na autoria dos commits.
+
+Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até virarem uma versão
+(a versão sobe no `package.json`, no `README.md` e em `docs/index.html`).
+
+## Não lançado
+
+- **[abfa]** `npm run dev` respeita a variável `PORT`: o proxy de `/api` do Vite (`vite.config.ts`) passou a usar a
+  mesma porta do servidor, em vez de 5050 fixo. Assim dá para desenvolver com o PC Monitor instalado rodando na 5050:
+  `set PORT=5051 && npm run dev` (cmd) ou `$env:PORT=5051; npm run dev` (PowerShell). Sem `PORT`, nada muda.
+
+## 1.4.1 · 17/12/2026
+
+- Temperaturas ignoram valores que o LibreHardwareMonitor publica em °C mas não são medições (limites de alarme dos
+  pentes DDR5 e do SSD, resolução do sensor); o "mais quente" e a máxima do modo painel deixam de mostrar 85 °C.
+- SSD mostra só a temperatura composta; nomes mais claros (Processador, Memória RAM · pente N, Disco · modelo…).
+- Com o LibreHardwareMonitor conectado e sem coolers, o rodapé avisa que é comum em notebooks.
+- Link oficial do LibreHardwareMonitor no card de temperaturas, na página e no README.
+
+## 1.4.0 · 17/12/2026
+
+- Rede: Wi-Fi ou Ethernet, adaptador, IP com prefixo e DHCP, gateway, DNS, SSID, banda, padrão e sinal.
+- Memória: slots totais/ocupados/livres, cada pente e capacidade máxima informada pela BIOS.
+- GPU: cada placa separada (DXGI + LUID), com motores incluindo CUDA, VRAM usada/total, driver e tela.
+- Novo layout do painel; temperaturas com nomes compreensíveis; cartão de bateria oculto em desktops.
+
+## 1.3.1 · 17/12/2026
+
+- Modo painel não pede tela cheia ao abrir (evita o aviso do Chrome no Android); botão opcional de tela cheia.
+- Bloco de temperatura oculto quando o PC não tem sensores.
+
+## 1.3.0 · 17/12/2026
+
+- Encerrar processos pelo painel: Fechar, Forçar e Forçar todos; lista completa com busca e agrupamento.
+- Processos essenciais do Windows, antivírus e o próprio PC Monitor protegidos; checagem de PID; registro no log.
+
+## 1.2.0 · 17/12/2026
+
+- Pareamento de aparelhos por QR code e código de 6 dígitos; acesso livre só pelo `localhost`.
+- Proteções contra DNS rebinding e ações vindas de outros sites.
+- Modo painel de mesa (PWA), latência de internet com jitter e perda, cotas de IA do Claude e do Codex.
+
+## 1.1.0 · 17/12/2026
+
+- Primeira versão: servidor Node + agente PowerShell com streaming SSE, memória RAM detalhada,
+  instalador MSI com app de bandeja e página no GitHub Pages.
