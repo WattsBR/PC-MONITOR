@@ -10,6 +10,16 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
+- **[abfa]** Correção de segurança: **um único pedido derrubava o servidor**, sem precisar de pareamento (a rota dos
+  arquivos do painel é aberta para a rede). `GET /%E0` (escape inválido no `decodeURIComponent`) e
+  `GET http://[/` (endereço inválido no `new URL`) lançavam exceção fora de qualquer `try`; a bandeja reinicia o
+  servidor só 5 vezes, então 6 pedidos deixavam o PC Monitor fora do ar. Agora esses pedidos recebem 400, e qualquer
+  erro inesperado ao tratar um pedido vira 500 em vez de derrubar o processo.
+- **[abfa]** Correção: a checagem `file.startsWith(DIST)` aceitava uma pasta vizinha com nome começando por `dist`
+  (`/..%2Fdist-old%2Farquivo`). Não havia pasta assim no projeto nem na instalação, mas a checagem agora usa
+  `path.relative`. Um corpo JSON acima de 4 KB derrubava a conexão sem resposta e deixava a leitura pendente para
+  sempre; agora responde 413 "Pedido grande demais.". Código em `server/http.mjs`, com testes.
+
 - **[abfa]** Testes automáticos: `npm test` (Vitest, nova dependência só de desenvolvimento) com 61 testes do servidor
   (pareamento e proteções, encerrar processos com `taskkill` simulado, cotas do Claude e do Codex, endereços de rede,
   LibreHardwareMonitor, alertas) e da interface (sensores, rede, formatação, histórico da GPU). CI no GitHub Actions
