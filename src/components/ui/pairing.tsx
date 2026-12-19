@@ -1,6 +1,6 @@
 import * as React from "react";
 import qrcode from "qrcode-generator";
-import { Check, ExternalLink, Laptop, Loader2, Lock, RefreshCw, Share, ShieldCheck, Smartphone, Trash2, TriangleAlert, X } from "lucide-react";
+import { BellRing, Check, ExternalLink, Laptop, Loader2, Lock, RefreshCw, Share, ShieldCheck, Smartphone, Trash2, TriangleAlert, X } from "lucide-react";
 import { api, guessDeviceName, isIOS, isStandalone } from "@/lib/api";
 import { defaultPairIndex, deviceVia } from "@/lib/net";
 import { cn } from "@/lib/utils";
@@ -304,6 +304,7 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
                           {deviceVia(d.ip) === "tailscale" ? "Tailscale" : "rede de casa"}
                         </span>
                         {d.online && <span className="rounded-md bg-c-green/15 px-1.5 py-0.5 text-[10px] font-semibold text-c-green">conectado</span>}
+                        {d.push && <span title="Recebe os alertas como notificação"><BellRing className="size-3.5 text-c-green" aria-label="avisos ligados" /></span>}
                       </div>
                       <div className="font-mono text-[11px] text-muted-foreground">{d.ip} · visto {ago(d.lastSeen)} · pareado em {new Date(d.created).toLocaleDateString("pt-BR")}</div>
                     </div>

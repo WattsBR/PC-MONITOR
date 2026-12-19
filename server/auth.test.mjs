@@ -159,3 +159,39 @@ describe("pairing", () => {
     expect(auth.identify(phone({ cookie: `pcm_key=${"x".repeat(43)}` }))).toBeNull();
   });
 });
+
+describe("avisos no celular (inscrição de push por aparelho)", () => {
+  const sub = { endpoint: "https://web.push.apple.com/QGuQ", keys: { p256dh: "BCVx", auth: "BTBZ" } };
+
+  test("ligar guarda a inscrição no aparelho, sobrevive a reiniciar e a lista só diz se está ligada", () => {
+    const auth = createAuth(dir);
+    const { device } = auth.pair(phone(), auth.startPairing().code, "iPhone");
+    expect(auth.setPush(device.id, sub)).toBe(true);
+    const again = createAuth(dir);
+    expect(again.pushTargets()).toEqual([{ id: device.id, name: "iPhone", push: sub }]);
+    expect(again.list()[0].push).toBe(true);
+    expect(JSON.stringify(again.list())).not.toContain("web.push.apple.com");
+  });
+
+  test("o mesmo navegador pareado de novo leva a inscrição: o registro antigo não avisa em dobro", () => {
+    const auth = createAuth(dir);
+    const old = auth.pair(phone(), auth.startPairing().code, "iPhone").device;
+    const again = auth.pair(phone(), auth.startPairing().code, "iPhone").device;
+    auth.setPush(old.id, sub);
+    auth.setPush(again.id, sub);
+    expect(auth.pushTargets().map((d) => d.id)).toEqual([again.id]);
+  });
+
+  test("desligar e revogar o aparelho tiram a inscrição", () => {
+    const auth = createAuth(dir);
+    const a = auth.pair(phone(), auth.startPairing().code, "A").device;
+    const b = auth.pair(phone(), auth.startPairing().code, "B").device;
+    auth.setPush(a.id, sub);
+    auth.setPush(b.id, sub);
+    auth.setPush(a.id, null);
+    expect(auth.list().find((d) => d.id === a.id).push).toBe(false);
+    auth.revoke(b.id);
+    expect(auth.pushTargets()).toEqual([]);
+    expect(auth.setPush("naoexiste", sub)).toBe(false);
+  });
+});
