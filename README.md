@@ -172,6 +172,7 @@ server/processes.mjs    encerrar processos (lista de protegidos, checagem de PID
 server/alerts.mjs       alertas (limites, atraso e margem para não piscar)
 server/lan.mjs          endereços oferecidos aos aparelhos (rede local, depois Tailscale)
 server/lhm.mjs          leitura do data.json do LibreHardwareMonitor
+server/http.mjs         caminho dos arquivos estáticos (preso à pasta dist) e leitura do corpo JSON (limite de 4 KB)
 *.test.mjs, *.test.ts   testes automáticos, ao lado do arquivo que testam (npm test)
 .github/workflows/      CI: testes e build em cada push e pull request
 server/agent.ps1        coletor de sensores (uma linha JSON por amostra)

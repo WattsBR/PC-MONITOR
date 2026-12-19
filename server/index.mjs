@@ -14,6 +14,7 @@ import { createProcessControl } from "./processes.mjs";
 import { createAlerts } from "./alerts.mjs";
 import { flattenLhm } from "./lhm.mjs";
 import { lanAddresses as lanList } from "./lan.mjs";
+import { readJson, staticPath } from "./http.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dist");
@@ -135,10 +136,10 @@ function broadcast(event, data) {
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".webmanifest": "application/manifest+json", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".ico": "image/x-icon", ".png": "image/png", ".woff2": "font/woff2" };
 
-function serveStatic(req, res) {
-  const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
-  let file = path.join(DIST, url);
-  if (!file.startsWith(DIST)) return res.writeHead(403).end();
+function serveStatic(req, res, pathname) {
+  const target = staticPath(DIST, pathname);
+  if (target.status) return res.writeHead(target.status).end();
+  let file = target.file;
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, "index.html");
   if (!fs.existsSync(file)) {
     res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
@@ -148,7 +149,8 @@ function serveStatic(req, res) {
     "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
     "cache-control": file.includes(`${path.sep}assets${path.sep}`) ? "public, max-age=31536000, immutable" : "no-cache",
   });
-  fs.createReadStream(file).pipe(res);
+  // A file removed between the check and the read (e.g. during `npm run build`) must not take the server down.
+  fs.createReadStream(file).on("error", () => res.destroy()).pipe(res);
 }
 
 function json(res, status, body, headers = {}) {
@@ -156,13 +158,12 @@ function json(res, status, body, headers = {}) {
   res.end(JSON.stringify(body));
 }
 
-function readJson(req) {
-  return new Promise((resolve) => {
-    let raw = "";
-    req.on("data", (c) => { raw += c; if (raw.length > 4096) req.destroy(); });
-    req.on("end", () => { try { resolve(JSON.parse(raw || "{}")); } catch { resolve({}); } });
-    req.on("error", () => resolve({}));
-  });
+/** The JSON body, or null after answering 413/400 itself (body too big, or the client went away). */
+async function bodyOf(req, res) {
+  const r = await readJson(req);
+  if ("body" in r) return r.body;
+  json(res, r.status, { error: r.status === 413 ? "Pedido grande demais." : "Pedido incompleto." }, { connection: "close" });
+  return null;
 }
 
 function dropDevice(id) {
@@ -182,7 +183,8 @@ async function api(req, res, pathname) {
   }
 
   if (pathname === "/api/pair" && req.method === "POST") {
-    const body = await readJson(req);
+    const body = await bodyOf(req, res);
+    if (!body) return;
     const r = auth.pair(req, body.code, body.name);
     if (!r.ok) return json(res, r.status, { error: r.error });
     console.log(`[pareamento] aparelho autorizado: ${r.device.name} (${r.device.ip})`);
@@ -213,7 +215,8 @@ async function api(req, res, pathname) {
   if (pathname === "/api/processes" && req.method === "GET") return json(res, 200, procControl.list());
 
   if (pathname === "/api/processes/kill" && req.method === "POST") {
-    const body = await readJson(req);
+    const body = await bodyOf(req, res);
+    if (!body) return;
     const r = await procControl.kill(body);
     const who2 = who.local ? "este PC" : `${who.device.name} (${who.device.ip})`;
     if (r.status === 200) {
@@ -246,8 +249,9 @@ async function api(req, res, pathname) {
   return json(res, 404, { error: "Não encontrado." });
 }
 
-const server = http.createServer((req, res) => {
-  const { pathname } = new URL(req.url, "http://x");
+function handle(req, res) {
+  let pathname;
+  try { pathname = new URL(req.url, "http://x").pathname; } catch { return res.writeHead(400).end(); } // e.g. "GET http://[/"
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("referrer-policy", "no-referrer");
 
@@ -257,7 +261,18 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method !== "GET" && req.method !== "HEAD") return res.writeHead(405).end();
-  serveStatic(req, res);
+  serveStatic(req, res, pathname);
+}
+
+// Last line of defense: one bad request answers 500 instead of crashing the server for every device.
+const server = http.createServer((req, res) => {
+  try {
+    handle(req, res);
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) res.writeHead(500).end();
+    else res.destroy();
+  }
 });
 
 // Keeps proxies and idle connections from dropping the stream.
