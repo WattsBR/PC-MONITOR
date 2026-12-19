@@ -30,6 +30,7 @@ export const api = {
   setPush: (subscription: PushSubscriptionJSON) => call<{ endpoint: string }>("/api/push", { method: "POST", body: JSON.stringify({ subscription }) }),
   pushOff: () => call<{ endpoint: null }>("/api/push", { method: "POST", body: JSON.stringify({ off: true }) }),
   pushTest: () => call<{ ok: true }>("/api/push/test", { method: "POST", body: "{}" }),
+  renameDevice: (id: string, name: string) => call<{ ok: true; name: string }>(`/api/devices/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
   revoke: (id: string) => call<{ ok: boolean }>(`/api/devices/${id}`, { method: "DELETE", body: "{}" }),
 };
 

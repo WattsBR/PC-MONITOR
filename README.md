@@ -6,7 +6,7 @@ Painel em tempo real dos recursos deste PC, acessível por qualquer aparelho da 
 
 ## Download
 
-Baixe o instalador **[PCMonitor-1.8.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.8.0-x64.msi)**
+Baixe o instalador **[PCMonitor-1.8.1-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.8.1-x64.msi)**
 (Windows 10/11 64 bits, ~20 MB; não precisa de Node.js). Todas as versões ficam em [Releases](https://github.com/WattsBR/PC-Monitor/releases).
 
 1. Abra o `.msi` e confirme a permissão de administrador (só na instalação).
@@ -22,8 +22,8 @@ Quem tem uma versão anterior precisa instalar a 1.6.0 manualmente uma vez.
 No próprio PC (`localhost`) o painel abre direto. **Qualquer outro aparelho precisa ser pareado uma vez**: o PC mostra
 um QR code e um código de 6 dígitos que vale por 5 minutos e só pode ser usado uma vez (5 tentativas erradas o anulam).
 O aparelho recebe uma chave aleatória guardada num cookie `HttpOnly`; o PC guarda só o hash dela.
-Os aparelhos pareados aparecem no diálogo *Parear aparelho*, de onde podem ser revogados; um aparelho também pode se
-desparear pelo botão *Desparear*.
+Os aparelhos pareados aparecem no diálogo *Parear aparelho*, de onde podem ser **renomeados** (por exemplo, para separar
+o Safari do ícone da Tela de Início no iPhone) e revogados; um aparelho também pode se desparear pelo botão *Desparear*.
 
 O servidor também recusa pedidos que cheguem a `localhost` com outro nome de host (proteção contra *DNS rebinding*)
 e ações vindas de outros sites (checagem de `Origin` e `Content-Type`).
