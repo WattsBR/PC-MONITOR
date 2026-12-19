@@ -12,6 +12,13 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 (nada ainda)
 
+## 1.8.2 · 19/12/2026
+
+- **[abfa]** iPhone com o app instalado na Tela de Início: o topo do painel não fica mais embaixo do relógio e da
+  Dynamic Island. A página reserva as áreas seguras do iOS (topo, cantos e barra de gestos), e uma faixa escura atrás do
+  relógio esconde o conteúdo ao rolar, para as horas continuarem legíveis. Vale também para o modo painel e para as
+  janelas de pareamento e de processos (`src/index.css`, utilitários `min-h-safe` e `p-safe-4`).
+
 ## 1.8.1 · 19/12/2026
 
 - **[abfa]** Renomear aparelho pareado (janela *Parear aparelho*, botão **Renomear** ao lado de **Revogar**): o nome vira

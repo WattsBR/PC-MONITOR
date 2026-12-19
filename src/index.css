@@ -101,6 +101,29 @@
     background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 6%, transparent) 0 1px, transparent 1.4px);
     background-size: 20px 13px;
     background-position: -6px -1px;
+    /* App instalado no iPhone (viewport-fit=cover + barra translúcida): a página começa embaixo do relógio e da
+       Dynamic Island e não encosta nos cantos arredondados nem na barra de gestos. Fora disso os env() valem 0. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  /* Faixa opaca atrás do relógio: ao rolar, o conteúdo some embaixo dela em vez de passar por trás das horas.
+     Sempre escura porque o texto da barra translúcida do iOS é sempre branco, inclusive no tema claro. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top);
+    background: #0a0a0b;
+    z-index: 30;
+    pointer-events: none;
   }
   .tnum { font-variant-numeric: tabular-nums; }
+}
+
+/* Altura útil da tela, descontando o espaço do relógio e da barra de gestos que o body já reserva (ver acima). */
+@utility min-h-safe {
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+/* Margem de 1rem das janelas sobrepostas, que nunca fica menor que as áreas do relógio e da barra de gestos. */
+@utility p-safe-4 {
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }

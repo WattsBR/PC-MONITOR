@@ -27,7 +27,7 @@ function Modal({ title, labelId, onClose, children, wide }: { title: React.React
   }, []);
   // Portal: the cards animate with transform, which would trap a fixed overlay inside the card.
   return createPortal(
-    <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-safe-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby={labelId} className={cn("flex max-h-[90vh] w-full flex-col rounded-[26px] border border-border bg-card p-5 shadow-2xl sm:p-6", wide ? "max-w-[720px]" : "max-w-[440px]")}>
         <div className="flex items-start justify-between gap-4">
           <h2 id={labelId} className="min-w-0 text-lg font-semibold tracking-[-0.03em]">{title}</h2>

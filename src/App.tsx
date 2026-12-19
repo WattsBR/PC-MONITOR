@@ -58,7 +58,7 @@ export default function App() {
 
   if (me && !me.paired) {
     return (
-      <main className="min-h-screen w-full px-5 py-8">
+      <main className="min-h-safe w-full px-5 py-8">
         <PairScreen onPaired={loadMe} />
       </main>
     );
@@ -69,7 +69,7 @@ export default function App() {
       {snap?.latest && desk ? (
         <DeskView snap={snap} connected={connected} onExit={() => setDesk(false)} />
       ) : (
-        <main className="min-h-screen w-full px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+        <main className="min-h-safe w-full px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
           {snap?.latest && me ? (
             <SystemBento snap={snap} connected={connected} me={me} onDesk={() => setDesk(true)} onPair={() => setPairOpen(true)} />
           ) : loading}
