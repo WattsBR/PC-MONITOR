@@ -1,4 +1,4 @@
-import type { Device, KillResult, Me, Proc } from "@/types";
+import type { Device, KillResult, LanAddress, Me, Proc } from "@/types";
 
 async function call<T>(url: string, init?: RequestInit & { body?: string }): Promise<T> {
   const res = await fetch(url, {
@@ -15,7 +15,7 @@ export const api = {
   me: () => call<Me>("/api/me"),
   pair: (code: string, name: string) => call<{ ok: true; device: string }>("/api/pair", { method: "POST", body: JSON.stringify({ code, name }) }),
   forget: () => call<{ ok: true }>("/api/forget", { method: "POST", body: "{}" }),
-  startPairing: () => call<{ code: string; expiresAt: number; lan: { name: string; address: string; url: string }[] }>("/api/pair/start", { method: "POST", body: "{}" }),
+  startPairing: () => call<{ code: string; expiresAt: number; lan: LanAddress[] }>("/api/pair/start", { method: "POST", body: "{}" }),
   cancelPairing: () => call<{ ok: true }>("/api/pair/cancel", { method: "POST", body: "{}" }),
   devices: () => call<{ devices: Device[] }>("/api/devices"),
   processes: () => call<{ at: number; processes: Proc[] }>("/api/processes"),
