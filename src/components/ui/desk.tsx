@@ -80,7 +80,7 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
   const p = t.ping;
 
   return (
-    <div className="flex min-h-[100dvh] flex-col gap-3 p-3 sm:p-4">
+    <div className="flex min-h-safe flex-col gap-3 p-3 sm:p-4">
       <header className="flex items-center justify-between gap-3 px-1">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className={cn("size-2 shrink-0 rounded-full", connected ? "bg-c-green" : "bg-destructive")} />

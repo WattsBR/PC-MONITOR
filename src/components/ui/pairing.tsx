@@ -205,7 +205,7 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
   const expired = !!pairing && left === 0;
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-safe-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="pair-title" className="max-h-[92vh] w-full max-w-[720px] overflow-y-auto rounded-[28px] border border-border bg-card p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
