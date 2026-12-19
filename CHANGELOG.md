@@ -10,7 +10,12 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
-(nada ainda)
+- **[abfa]** Pareamento pelo Tailscale por padrão (`src/components/ui/pairing.tsx`): quando o PC tem Tailscale, a
+  janela *Parear aparelho* já abre no endereço dele, que funciona em casa e na rua com um pareamento só. Antes abria na
+  rede de casa, e quem pareava por ali precisava parear de novo para usar fora. A rede de casa continua em *Rede*, agora
+  chamada "Só em casa", com um aviso de que por ela o painel não abre na rua. Na lista de aparelhos pareados, cada um
+  aparece marcado como *Tailscale* ou *rede de casa* (antes eram dois "iPhone" iguais). Funções `defaultPairIndex` e
+  `deviceVia` em `src/lib/net.ts`, com testes.
 
 ## 1.6.0 · 19/12/2026
 

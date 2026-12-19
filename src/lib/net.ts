@@ -26,3 +26,18 @@ export function linkSpeed(bps: number) {
 export function wifiSummary(w: NonNullable<NetAdapter["wifi"]>) {
   return [w.ssid, w.band, w.radio, w.signal != null && `sinal ${w.signal}%`].filter(Boolean).join(" · ");
 }
+
+/**
+ * Endereço que a janela de pareamento mostra primeiro: o do Tailscale, quando o PC tem, porque funciona em casa e
+ * na rua e um pareamento só serve para os dois. Sem Tailscale, o primeiro da lista (a rede de casa).
+ */
+export function defaultPairIndex(lan: { kind?: "lan" | "tailscale" }[]) {
+  const i = lan.findIndex((a) => a.kind === "tailscale");
+  return i >= 0 ? i : 0;
+}
+
+/** Por onde um aparelho pareado chega: os endereços do Tailscale são 100.64.0.0/10. */
+export function deviceVia(ip: string): "tailscale" | "lan" {
+  const [o1, o2] = ip.replace(/^::ffff:/, "").split(".").map(Number);
+  return o1 === 100 && o2 >= 64 && o2 <= 127 ? "tailscale" : "lan";
+}

@@ -32,11 +32,13 @@ e ações vindas de outros sites (checagem de `Origin` e `Content-Type`).
 
 Com o [Tailscale](https://tailscale.com/download) instalado no PC e no celular, na mesma conta, o painel abre de qualquer
 lugar, sem abrir porta no roteador. O servidor detecta o endereço do Tailscale (`100.x.y.z`, numa placa chamada
-"Tailscale") e o oferece em **Parear aparelho → Rede → Tailscale (de qualquer lugar)**, com o QR code próprio.
+"Tailscale"), e a janela **Parear aparelho** já abre nele (QR code e endereço). A rede de casa continua em
+**Rede → Só em casa**.
 
 - **Pareie pelo endereço do Tailscale.** O pareamento vale para o endereço usado: um aparelho pareado por
   `192.168.x.x` precisa parear de novo para abrir por `100.x.y.z`. Como o Tailscale também funciona em casa,
-  pareando por ele um único endereço serve sempre.
+  pareando por ele um único endereço serve sempre. Na lista de aparelhos pareados, cada um aparece marcado como
+  *Tailscale* ou *rede de casa*.
 - **O pareamento continua obrigatório.** Estar na mesma conta do Tailscale só deixa o aparelho chegar à tela de pareamento.
 - **Firewall:** não precisa mudar nada. A regra "PC Monitor" do instalador (sub-rede local) já deixa passar os aparelhos
   do Tailscale: testado com um iPhone pelo 4G, abrindo o PC Monitor 1.4.1 instalado. Na versão de código, a regra de
