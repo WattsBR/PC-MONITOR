@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <script>
   /* ===== Configuração: troque aqui se o repositório ou a versão mudarem ===== */
-  window.PCMON = { repo: "WattsBR/PC-Monitor", version: "1.4.1" };
+  window.PCMON = { repo: "WattsBR/PC-Monitor", version: "1.5.0" };
 </script>
 <style>
   :root {
@@ -175,6 +175,8 @@
   <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></symbol>
   <symbol id="i-qr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7M21 17v4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
 </svg>
 
@@ -192,7 +194,7 @@
 </nav>
 
 <header class="hero wrap">
-  <span class="eyebrow"><span class="dot"></span>Novo na 1.4 · Wi-Fi ou cabo, gateway, slots de RAM e cada GPU separada</span>
+  <span class="eyebrow"><span class="dot"></span>Novo na 1.5 · alertas no celular e no Windows, acesso pelo Tailscale de fora de casa</span>
   <h1>Seu PC, <em>ao vivo</em>, na tela de qualquer aparelho.</h1>
   <p class="lead">CPU, memória RAM, GPU, temperaturas, bateria, discos, rede, processos e suas cotas do Claude e do Codex, atualizados a cada segundo. Pareie o celular com um QR code e use como painel fixo na mesa, sem instalar nada nele.</p>
   <div class="cta">
@@ -262,6 +264,8 @@
       <div class="feat"><div class="ic" style="background:rgba(34,211,238,.12);color:var(--cyan)"><svg><use href="#i-phone"/></svg></div><h3>Modo painel de mesa</h3><p>Tela cheia compacta para um celular ou tablet velho fixo na mesa, com relógio. Pode ser adicionado à tela inicial.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-qr"/></svg></div><h3>Pareamento por QR code</h3><p>Só aparelhos que você autorizou veem o painel. Aponte a câmera para o QR no PC e pronto; revogue quando quiser.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(139,139,148,.14);color:var(--fg)"><svg><use href="#i-list"/></svg></div><h3>Encerrar processos</h3><p>Veja todos os processos, busque por nome e feche ou force o encerramento de um programa travado direto do celular, sem abrir o Gerenciador de Tarefas.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(255,184,0,.12);color:var(--amber)"><svg><use href="#i-bell"/></svg></div><h3>Alertas</h3><p>Temperatura alta, RAM quase esgotada, disco quase cheio ou cota de IA no fim: aviso no painel de todos os aparelhos e notificação do Windows, mesmo com o painel fechado.</p></div>
+      <div class="feat"><div class="ic" style="background:rgba(34,211,238,.12);color:var(--cyan)"><svg><use href="#i-globe"/></svg></div><h3>De fora de casa</h3><p>Com o <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">Tailscale</a> (gratuito) no PC e no celular, o painel abre de qualquer lugar, sem abrir porta no roteador.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(59,240,140,.12);color:var(--green)"><svg><use href="#i-lock"/></svg></div><h3>Privado por padrão</h3><p>Sem nuvem, sem conta, sem telemetria. O painel fica na sua rede e a regra de firewall libera só a sub-rede local.</p></div>
       <div class="feat"><div class="ic" style="background:rgba(255,61,165,.12);color:var(--pink)"><svg><use href="#i-net"/></svg></div><h3>Vários aparelhos</h3><p>Celular, tablet, TV ou outro PC ao mesmo tempo, cada um com tema claro ou escuro. O PC mostra quem está conectado.</p></div>
     </div>
@@ -319,6 +323,8 @@ npm run msi</pre>
     <details><summary>Meus dados vão para a internet?</summary><p>Não. O servidor roda no seu PC e só responde a aparelhos da sua rede que você pareou. Não há conta, nuvem nem coleta de uso. As únicas conexões de saída são a consulta da sua cota à Anthropic (com o login do Claude Code, se você o usa) e a medição de latência. Esta página é só a apresentação do projeto e não recebe nada do seu computador.</p></details>
     <details><summary>Como as cotas de IA são lidas?</summary><p>Claude: o PC Monitor usa o login que o Claude Code já guarda no seu PC para consultar o uso na Anthropic a cada 3 minutos; o token é só lido, nunca enviado a outro lugar. Codex: lido dos registros locais que o Codex CLI grava, sem internet, e atualizado sempre que você usa o Codex. A marca em cada barra mostra o ritmo uniforme até a renovação.</p></details>
     <details><summary>Qualquer pessoa no meu Wi-Fi pode ver o painel?</summary><p>Não. Desde a versão 1.2, cada aparelho precisa ser pareado com um código de 6 dígitos que aparece no PC, vale 5 minutos e só funciona uma vez. Você vê e revoga os aparelhos pareados no próprio painel.</p></details>
+    <details><summary>Dá para ver o PC fora de casa?</summary><p>Sim, a partir da versão 1.5, com o <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">Tailscale</a> instalado no PC e no celular, na mesma conta. Em <b>Parear aparelho</b>, escolha <b>Rede → Tailscale (de qualquer lugar)</b> e leia o QR code. Pareando por esse endereço, o mesmo pareamento funciona em casa e fora. Nenhuma porta é aberta no roteador, e o aparelho continua precisando ser pareado.</p></details>
+    <details><summary>Que alertas o PC Monitor dá?</summary><p>Temperatura de 90 °C ou mais por 10 segundos, memória RAM quase esgotada, disco com menos de 10% livre (no máximo 20 GB) e cota do Claude ou do Codex acima de 90%. O aviso aparece no topo do painel em todos os aparelhos e como notificação do Windows. Ele some sozinho quando o problema passa.</p></details>
     <details><summary>Dá para fechar um programa travado pelo celular?</summary><p>Sim. Toque no processo e escolha <b>Fechar</b> (pede ao programa para fechar) ou <b>Forçar</b> (encerra na hora). Os processos essenciais do Windows ficam protegidos, e programas abertos como administrador não podem ser encerrados por aqui.</p></details>
     <details><summary>Precisa rodar como administrador?</summary><p>Só na instalação, para gravar em Program Files e criar a regra de firewall. A leitura dos sensores funciona com usuário comum.</p></details>
     <details><summary>Funciona com Windows em português?</summary><p>Sim. Os contadores de desempenho são lidos pelos nomes em inglês do próprio Windows, então funciona igual em qualquer idioma.</p></details>

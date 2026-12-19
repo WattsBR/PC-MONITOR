@@ -6,7 +6,7 @@ Painel em tempo real dos recursos deste PC, acessível por qualquer aparelho da 
 
 ## Download
 
-Baixe o instalador **[PCMonitor-1.4.1-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.4.1-x64.msi)**
+Baixe o instalador **[PCMonitor-1.5.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.5.0-x64.msi)**
 (Windows 10/11 64 bits, ~20 MB; não precisa de Node.js). Todas as versões ficam em [Releases](https://github.com/WattsBR/PC-Monitor/releases).
 
 1. Abra o `.msi` e confirme a permissão de administrador (só na instalação).
