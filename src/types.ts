@@ -129,4 +129,16 @@ export type Snapshot = {
 };
 
 /** Addresses other devices can open, local network first; `kind` is missing on servers before Tailscale support. */
-export type LanAddress = { name: string; address: string; url: string; kind?: "lan" | "tailscale" };
+export type LanAddress = { name: string; address: string; url: string; kind?: "lan" | "tailscale" | "tailscale-https" };
+
+/** GET /api/tailscale: o endereço seguro (Tailscale Serve com HTTPS) e o que falta para ligá-lo. */
+export type TailscaleInfo = {
+  installed: boolean;
+  running: boolean;
+  dnsName: string | null;
+  httpsEnabled: boolean;
+  serve: "off" | "on" | "legacy" | "other";
+  url: string | null;
+  adminUrl: string;
+  servePortReady: boolean;
+};

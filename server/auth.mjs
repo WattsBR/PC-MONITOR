@@ -1,4 +1,4 @@
-// Device pairing: the PC itself (loopback + localhost Host header) is always trusted;
+// Device pairing: the PC itself (loopback + localhost Host header, not through a proxy) is always trusted;
 // any other device must pair once with a short-lived 6-digit code shown on the PC,
 // then carries a random key in an HttpOnly cookie. Only a SHA-256 of the key is stored.
 import crypto from "node:crypto";
@@ -12,6 +12,28 @@ const IP_WINDOW_MS = 60_000;
 const IP_MAX_TRIES = 10;
 
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
+
+// Cabeçalhos que um proxy põe no pedido. O Tailscale Serve sempre acrescenta x-forwarded-* e tailscale-*, e repassa o
+// Host que o aparelho mandar: sem esta checagem, um aparelho da tailnet com "Host: localhost" passaria por "este PC".
+const PROXY_HEADERS = ["x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "forwarded", "tailscale-headers-info", "tailscale-user-login"];
+
+/**
+ * O pedido veio por um proxy: pela porta exclusiva do Tailscale Serve (req.viaTailscale, marcado em index.mjs) ou com
+ * cabeçalhos de proxy (o Serve configurado à mão apontando para a porta principal). Nunca é "este PC".
+ */
+export const viaProxy = (req) => req.viaTailscale === true || PROXY_HEADERS.some((h) => h in (req.headers ?? {}));
+
+/**
+ * Endereço de quem pediu. Pela porta do Tailscale Serve, o socket é sempre 127.0.0.1; o endereço real do aparelho
+ * (100.x) vem no X-Forwarded-For, que o Serve sempre escreve (e reescreve, se o aparelho mandou um falso).
+ */
+export function clientIp(req) {
+  if (req.viaTailscale) {
+    const xff = String(req.headers?.["x-forwarded-for"] ?? "").split(",").pop().trim();
+    if (xff) return xff.replace(/^::ffff:/, "");
+  }
+  return (req.socket?.remoteAddress ?? "").replace(/^::ffff:/, "");
+}
 
 export function createAuth(dataDir) {
   const file = path.join(dataDir, "devices.json");
@@ -30,10 +52,9 @@ export function createAuth(dataDir) {
   }
   const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 5000); };
 
-  const clientIp = (req) => (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
-
-  /** Loopback socket AND a localhost Host header (a rebinding DNS name would fail the second check). */
+  /** Loopback socket AND a localhost Host header (a rebinding DNS name would fail the second check), not via a proxy. */
   function isLocal(req) {
+    if (viaProxy(req)) return false;
     const ip = clientIp(req);
     if (ip !== "127.0.0.1" && ip !== "::1") return false;
     const host = (req.headers.host ?? "").replace(/:\d+$/, "").toLowerCase();
@@ -107,7 +128,9 @@ export function createAuth(dataDir) {
     };
     devices.push(device);
     save();
-    return { ok: true, device, cookie: `${COOKIE}=${key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000` };
+    // Pelo endereço seguro (HTTPS do Tailscale) o cookie só viaja criptografado.
+    const secure = req.viaTailscale ? "; Secure" : "";
+    return { ok: true, device, cookie: `${COOKIE}=${key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure}` };
   }
 
   function list() {

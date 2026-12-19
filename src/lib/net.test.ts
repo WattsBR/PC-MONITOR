@@ -38,6 +38,8 @@ test("Wi-Fi summary skips what the driver did not report", () => {
 
 test("pairing opens on the Tailscale address when the PC has one", () => {
   expect(defaultPairIndex([{ kind: "lan" }, { kind: "tailscale" }])).toBe(1);
+  expect(defaultPairIndex([{ kind: "tailscale-https" }, { kind: "lan" }, { kind: "tailscale" }])).toBe(0);
+  expect(defaultPairIndex([{ kind: "lan" }, { kind: "tailscale" }, { kind: "tailscale-https" }])).toBe(2);
   expect(defaultPairIndex([{ kind: "lan" }, { kind: "lan" }])).toBe(0);
   expect(defaultPairIndex([{}])).toBe(0);
   expect(defaultPairIndex([])).toBe(0);
@@ -49,4 +51,5 @@ test("paired devices are told apart by how they reach the PC", () => {
   expect(deviceVia("100.128.0.1")).toBe("lan");
   expect(deviceVia("192.168.0.106")).toBe("lan");
   expect(deviceVia("::ffff:192.168.0.106")).toBe("lan");
+  expect(deviceVia("127.0.0.1")).toBe("tailscale"); // paired through Tailscale Serve before 1.7.0
 });

@@ -31,13 +31,22 @@ export function wifiSummary(w: NonNullable<NetAdapter["wifi"]>) {
  * Endereço que a janela de pareamento mostra primeiro: o do Tailscale, quando o PC tem, porque funciona em casa e
  * na rua e um pareamento só serve para os dois. Sem Tailscale, o primeiro da lista (a rede de casa).
  */
-export function defaultPairIndex(lan: { kind?: "lan" | "tailscale" }[]) {
-  const i = lan.findIndex((a) => a.kind === "tailscale");
-  return i >= 0 ? i : 0;
+export function defaultPairIndex(lan: { kind?: "lan" | "tailscale" | "tailscale-https" }[]) {
+  // O endereço seguro (https://…ts.net) antes do IP do Tailscale: sem porta, com cadeado e vira app no iPhone.
+  for (const kind of ["tailscale-https", "tailscale"] as const) {
+    const i = lan.findIndex((a) => a.kind === kind);
+    if (i >= 0) return i;
+  }
+  return 0;
 }
 
-/** Por onde um aparelho pareado chega: os endereços do Tailscale são 100.64.0.0/10. */
+/**
+ * Por onde um aparelho pareado chega: os endereços do Tailscale são 100.64.0.0/10. Um aparelho com endereço de
+ * loopback (127.x, ::1) foi pareado pelo Tailscale Serve antes da 1.7.0, que ainda não lia o endereço real.
+ */
 export function deviceVia(ip: string): "tailscale" | "lan" {
-  const [o1, o2] = ip.replace(/^::ffff:/, "").split(".").map(Number);
-  return o1 === 100 && o2 >= 64 && o2 <= 127 ? "tailscale" : "lan";
+  const v4 = ip.replace(/^::ffff:/, "");
+  if (v4 === "::1") return "tailscale";
+  const [o1, o2] = v4.split(".").map(Number);
+  return (o1 === 100 && o2 >= 64 && o2 <= 127) || o1 === 127 ? "tailscale" : "lan";
 }

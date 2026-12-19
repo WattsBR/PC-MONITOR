@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAuth } from "./auth.mjs";
+import { clientIp, createAuth } from "./auth.mjs";
 
 /** A minimal stand-in for http.IncomingMessage: only what auth.mjs reads. */
 const req = (ip, host, headers = {}) => ({ socket: { remoteAddress: ip }, headers: { host, ...headers } });
@@ -36,6 +36,25 @@ describe("who is local", () => {
     expect(auth.identify(req("192.168.0.50", "localhost:5050"))).toBeNull();
     expect(auth.identify(req("100.111.117.35", "100.93.81.103:5050"))).toBeNull();
   });
+
+  // Found on 2026-12-19: Tailscale Serve passes the device's Host header through and connects from 127.0.0.1,
+  // so "Host: localhost" from any tailnet device looked like the PC itself.
+  test("through Tailscale Serve, Host: localhost is still a remote device", () => {
+    const auth = createAuth(dir);
+    const served = (headers) => ({ ...req("127.0.0.1", "localhost", headers), viaTailscale: true });
+    expect(auth.identify(served({ "x-forwarded-for": "100.111.117.35" }))).toBeNull();
+    // Serve pointed by hand at the main port: no viaTailscale mark, but its headers give it away.
+    expect(auth.identify(req("127.0.0.1", "localhost", { "x-forwarded-for": "100.111.117.35" }))).toBeNull();
+    expect(auth.identify(req("127.0.0.1", "localhost:5050", { "tailscale-headers-info": "https://tailscale.com/s/serve-headers" }))).toBeNull();
+    expect(auth.identify(req("127.0.0.1", "localhost", { "x-forwarded-proto": "https" }))).toBeNull();
+  });
+
+  test("the real address of a device behind Tailscale Serve comes from X-Forwarded-For", () => {
+    const served = { ...req("127.0.0.1", "fleury-amd.tail7be203.ts.net", { "x-forwarded-for": "100.111.117.35" }), viaTailscale: true };
+    expect(clientIp(served)).toBe("100.111.117.35");
+    // On the main port the header is not trusted: anyone can send it.
+    expect(clientIp(req("192.168.0.50", "x", { "x-forwarded-for": "100.1.1.1" }))).toBe("192.168.0.50");
+  });
 });
 
 describe("origin check for actions", () => {
@@ -65,6 +84,16 @@ describe("pairing", () => {
     const saved = fs.readFileSync(path.join(dir, "devices.json"), "utf8");
     expect(saved).not.toContain(key);
     expect(JSON.parse(saved).devices[0].hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test("pairing through Tailscale Serve records the device's real address and a Secure cookie", () => {
+    const auth = createAuth(dir);
+    const served = (headers = {}) => ({ ...req("127.0.0.1", "fleury-amd.tail7be203.ts.net", { "x-forwarded-for": "100.111.117.35", ...headers }), viaTailscale: true });
+    const r = auth.pair(served(), auth.startPairing().code, "iPhone (Tela de Início)");
+    expect(r.device.ip).toBe("100.111.117.35");
+    expect(r.cookie).toMatch(/; Secure$/);
+    expect(auth.identify(served({ cookie: cookieOf(r.cookie) }))?.device?.name).toBe("iPhone (Tela de Início)");
+    expect(auth.pair(phone(), auth.startPairing().code, "LAN").cookie).not.toMatch(/Secure/);
   });
 
   test("paired devices survive a server restart; a pending code does not", () => {

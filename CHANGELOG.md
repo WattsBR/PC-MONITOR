@@ -10,6 +10,35 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
+(nada ainda)
+
+## 1.7.0 · 19/12/2026
+
+Endereço seguro pelo Tailscale (`https://<pc>.<tailnet>.ts.net`, com cadeado e sem porta), que transforma o painel num
+app no iPhone, e uma correção de segurança para quem usa o Tailscale Serve. Primeira versão entregue pela atualização
+automática da 1.6.0.
+
+- **[abfa]** **Segurança:** um pedido que chega por um proxy nunca é tratado como "este PC" (`server/auth.mjs`,
+  `viaProxy`). O Tailscale Serve repassa o cabeçalho `Host` que o aparelho mandar e entrega o pedido a partir de
+  127.0.0.1; com o Serve apontado para a porta do PC Monitor, um aparelho da tailnet que mandasse `Host: localhost`
+  entrava sem pareamento, com acesso de "este PC" (encerrar processos, parear aparelhos). Achado em 19/12/2026 num teste
+  com o Serve ligado à mão (nenhuma versão do PC Monitor liga o Serve antes desta); o Serve foi desligado na hora e o
+  ataque reproduzido antes e depois da correção. Agora qualquer pedido com `X-Forwarded-*`, `Forwarded` ou
+  `Tailscale-*` é de fora, e o endereço seguro usa uma porta exclusiva (abaixo).
+- **[abfa]** Endereço seguro (`server/tailscale.mjs`, janela *Parear aparelho*; README, *Endereço seguro*).
+  - Com o HTTPS liberado na conta do Tailscale, **Ativar endereço seguro** liga o Tailscale Serve
+    (`tailscale serve --bg --https=443 http://127.0.0.1:6050`), sem pedir administrador. **Desligar** desfaz.
+  - O Serve aponta para uma **porta exclusiva** (`127.0.0.1:6050`, `PORT` + 1000, `TS_PORT`), onde todo pedido é de
+    fora e o endereço real do aparelho vem do `X-Forwarded-For` (o Serve sempre o reescreve; testado). Os aparelhos
+    aparecem com o endereço 100.x, não 127.0.0.1, e o cookie de pareamento ganha `Secure`.
+  - A janela de pareamento abre no endereço seguro quando ele está ligado; mostra o que falta quando não está (link para
+    liberar o HTTPS na conta, com o aviso do registro público de certificados), e oferece **Corrigir** quando encontra o
+    Serve apontado para a porta principal. Não mexe numa configuração do Serve que seja de outro programa.
+  - iPhone: o ícone da Tela de Início tem pareamento próprio, separado do Safari (testado). No Safari do iPhone, o link
+    do QR code não pareia mais sozinho: mostra como adicionar o ícone e parear por ele, com o código; **Parear** continua
+    disponível para quem quer só o Safari. Pareado pelo ícone, o aparelho sugere o nome "iPhone (Tela de Início)".
+  - Por HTTPS, o modo painel consegue manter a tela acesa no celular (o recurso já existia, só faltava conexão segura).
+  - Aparelhos pareados pelo Serve antes desta versão (endereço 127.0.0.1) aparecem marcados como *Tailscale*.
 - **[abfa]** Pareamento pelo Tailscale por padrão (`src/components/ui/pairing.tsx`): quando o PC tem Tailscale, a
   janela *Parear aparelho* já abre no endereço dele, que funciona em casa e na rua com um pareamento só. Antes abria na
   rede de casa, e quem pareava por ali precisava parear de novo para usar fora. A rede de casa continua em *Rede*, agora
