@@ -10,6 +10,7 @@ import { AreaChart, CountUp, Meter, MirrorWave, Ring, heat, tempColor, useTip } 
 import { bits, bytes, clamp, cn, duration, num, rate, versionLabel } from "@/lib/utils";
 import { QuotasCard } from "@/components/ui/quotas";
 import { AlertsBar } from "@/components/ui/alerts";
+import { NotifyControl } from "@/components/ui/notify";
 import { UpdateBar, UpdateCheck, useUpdate } from "@/components/ui/update";
 import { AllProcessesDialog, EndProcessDialog } from "@/components/ui/process-control";
 import { api } from "@/lib/api";
@@ -114,7 +115,10 @@ function Header({ snap, t, connected, me, update, onDesk, onPair }: { snap: Snap
             Parear aparelho
           </button>
         ) : (
-          <ForgetButton />
+          <>
+            <NotifyControl buttonClass={iconBtn} />
+            <ForgetButton />
+          </>
         )}
         <button type="button" className={iconBtn} onClick={onDesk} title="Tela cheia, compacta, ideal para um celular fixo na mesa">
           <Maximize2 className="size-3.5" />

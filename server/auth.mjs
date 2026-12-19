@@ -133,9 +133,28 @@ export function createAuth(dataDir) {
     return { ok: true, device, cookie: `${COOKIE}=${key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure}` };
   }
 
+  // A inscrição de avisos (endpoint e chaves) não sai do servidor: a lista mostra só se está ligada.
   function list() {
-    return devices.map(({ hash, ...d }) => d);
+    return devices.map(({ hash, push, ...d }) => ({ ...d, push: !!push }));
   }
+
+  /**
+   * Liga (inscrição já conferida por push.mjs) ou desliga (null) os avisos de um aparelho. Uma inscrição é de um
+   * aparelho só: o mesmo navegador pareado de novo vira outro aparelho, e o registro antigo não pode avisar em dobro.
+   */
+  function setPush(id, sub) {
+    const device = devices.find((d) => d.id === id);
+    if (!device) return false;
+    if (sub) {
+      for (const d of devices) if (d !== device && d.push?.endpoint === sub.endpoint) delete d.push;
+      device.push = sub;
+    } else delete device.push;
+    save();
+    return true;
+  }
+
+  /** Aparelhos com avisos ligados: [{ id, name, push }]. */
+  const pushTargets = () => devices.filter((d) => d.push).map(({ id, name, push }) => ({ id, name, push }));
 
   function revoke(id) {
     const before = devices.length;
@@ -145,7 +164,7 @@ export function createAuth(dataDir) {
   }
 
   return {
-    identify, isLocal, sameOrigin, startPairing, cancelPairing, pair, list, revoke,
+    identify, isLocal, sameOrigin, startPairing, cancelPairing, pair, list, revoke, setPush, pushTargets,
     pairingActive: () => !!pending && Date.now() < pending.expiresAt,
     clearCookie: `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`,
   };

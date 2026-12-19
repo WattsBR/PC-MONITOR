@@ -17,6 +17,7 @@ import { lanAddresses as lanList } from "./lan.mjs";
 import { readJson, staticPath } from "./http.mjs";
 import { FEED, createUpdater } from "./update.mjs";
 import { createTailscale } from "./tailscale.mjs";
+import { createPush, validSubscription } from "./push.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dist");
@@ -38,8 +39,19 @@ const ping = startPing({
   port: Number(process.env.PING_PORT ?? 443),
 });
 
+// Avisos no celular: aparelhos pareados que ligaram "Avisos" recebem cada alerta novo como notificação.
+const push = createPush({
+  dataDir: DATA_DIR,
+  targets: () => auth.pushTargets(),
+  drop: (id) => auth.setPush(id, null),
+  log: (m) => console.log(m),
+});
+
 const alerts = createAlerts({
-  onRaise: (a) => console.log(`[alerta] ${a.title}. ${a.detail}`),
+  onRaise: (a) => {
+    console.log(`[alerta] ${a.title}. ${a.detail}`);
+    push.notify(a, os.hostname()).catch(() => {});
+  },
   onClear: (a) => console.log(`[alerta] normalizado: ${a.title}`),
 });
 
@@ -227,6 +239,36 @@ async function api(req, res, pathname) {
 
   // Aparelhos pareados veem se há versão nova; buscar, baixar e instalar só no próprio PC (abaixo).
   if (pathname === "/api/update" && req.method === "GET") return json(res, 200, updater.state({ local: who.local }));
+
+  // Avisos no celular, ligados pelo próprio aparelho. Neste PC os alertas já aparecem na bandeja do Windows.
+  if (pathname === "/api/push" && req.method === "GET") {
+    return json(res, 200, { publicKey: push.publicKey, endpoint: who.device?.push?.endpoint ?? null });
+  }
+  if (pathname.startsWith("/api/push") && req.method === "POST" && !who.device) {
+    return json(res, 403, { error: "Neste PC os alertas aparecem na bandeja do Windows." });
+  }
+  if (pathname === "/api/push" && req.method === "POST") {
+    const body = await bodyOf(req, res);
+    if (!body) return;
+    if (body.off) {
+      auth.setPush(who.device.id, null);
+      console.log(`[avisos] desligados em ${who.device.name}`);
+      return json(res, 200, { endpoint: null });
+    }
+    const sub = validSubscription(body.subscription);
+    if (!sub) return json(res, 400, { error: "Inscrição de avisos inválida." });
+    auth.setPush(who.device.id, sub);
+    console.log(`[avisos] ligados em ${who.device.name} (${new URL(sub.endpoint).hostname})`);
+    return json(res, 200, { endpoint: sub.endpoint });
+  }
+  if (pathname === "/api/push/test" && req.method === "POST") {
+    if (!who.device.push) return json(res, 409, { error: "Os avisos não estão ligados neste aparelho." });
+    const r = await push.test(who.device, os.hostname());
+    if (r === "ok") return json(res, 200, { ok: true });
+    return json(res, r === "gone" ? 410 : 502, {
+      error: r === "gone" ? "O aparelho cancelou a inscrição. Ligue os avisos de novo." : "O serviço de push não aceitou o aviso. Veja o log do PC.",
+    });
+  }
 
   if (pathname === "/api/stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });

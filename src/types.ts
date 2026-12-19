@@ -116,7 +116,7 @@ export type UpdateState = {
   install: { version: string; requestedAt: number; launchedAt: number | null } | null;
 };
 
-export type Device = { id: string; name: string; created: number; lastSeen: number; ip: string; online: boolean };
+export type Device = { id: string; name: string; created: number; lastSeen: number; ip: string; online: boolean; push: boolean };
 
 export type HistoryPoint = { at: number; cpu: number; mhz: number; mem: number; commit: number; gpu: number; gpuBy?: Record<string, number>; rx: number; tx: number; ping: number | null };
 

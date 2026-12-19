@@ -26,6 +26,10 @@ export const api = {
   installUpdate: () => call<UpdateState>("/api/update/install", { method: "POST", body: "{}" }),
   tailscale: () => call<TailscaleInfo>("/api/tailscale"),
   setTailscaleServe: (on: boolean) => call<TailscaleInfo>("/api/tailscale/serve", { method: "POST", body: JSON.stringify({ on }) }),
+  push: () => call<{ publicKey: string; endpoint: string | null }>("/api/push"),
+  setPush: (subscription: PushSubscriptionJSON) => call<{ endpoint: string }>("/api/push", { method: "POST", body: JSON.stringify({ subscription }) }),
+  pushOff: () => call<{ endpoint: null }>("/api/push", { method: "POST", body: JSON.stringify({ off: true }) }),
+  pushTest: () => call<{ ok: true }>("/api/push/test", { method: "POST", body: "{}" }),
   revoke: (id: string) => call<{ ok: boolean }>(`/api/devices/${id}`, { method: "DELETE", body: "{}" }),
 };
 

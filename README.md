@@ -6,7 +6,7 @@ Painel em tempo real dos recursos deste PC, acessível por qualquer aparelho da 
 
 ## Download
 
-Baixe o instalador **[PCMonitor-1.7.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.7.0-x64.msi)**
+Baixe o instalador **[PCMonitor-1.8.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.8.0-x64.msi)**
 (Windows 10/11 64 bits, ~20 MB; não precisa de Node.js). Todas as versões ficam em [Releases](https://github.com/WattsBR/PC-Monitor/releases).
 
 1. Abra o `.msi` e confirme a permissão de administrador (só na instalação).
@@ -93,7 +93,25 @@ O alerta some sozinho quando o problema passa; o **×** esconde um aviso neste a
 
 A margem entre disparar e sumir evita que o aviso fique piscando quando o valor oscila perto do limite. Os limites são fixos
 (`LIMITS` em `server/alerts.mjs`). Cada alerta que começa ou termina também vai para o log do servidor (`[alerta] …`).
-No celular o aviso fica só dentro da página: o navegador só permite notificações em conexão segura (HTTPS).
+
+### Avisos no celular
+
+Um aparelho pareado pode receber cada alerta como **notificação**, mesmo com o app fechado: no painel do aparelho, toque
+em **Avisos → Ligar avisos** e permita as notificações. Chega um aviso de teste na hora; **Enviar teste** e **Desligar**
+ficam no mesmo lugar. Na lista de *Parear aparelho*, no PC, um sino marca quem recebe os avisos.
+
+- **Precisa do endereço seguro** (https, seção *Endereço seguro* acima): o navegador só permite notificações em conexão
+  segura. Pelo http da rede de casa, o botão explica isso.
+- **iPhone:** só pelo ícone da Tela de Início (iOS 16.4 ou mais novo); o Safari não recebe notificações de sites.
+  Android e Chrome/Edge/Firefox no computador funcionam direto.
+- Cada alerta avisa uma vez quando começa. O mesmo alerta não é repetido dentro de 1 hora, nem quando o PC Monitor
+  reinicia (uma atualização, por exemplo).
+- **Como chega:** o PC entrega a notificação ao serviço de push do navegador do aparelho (Apple, Google, Mozilla ou
+  Microsoft), que a repassa ao aparelho. Ela vai **cifrada** para aquele aparelho (padrão Web Push, RFC 8291): o serviço
+  vê só que um aviso foi enviado, não o texto. O PC só envia para esses serviços. A chave que identifica o PC perante eles
+  é criada na primeira vez e fica em `push.json`, na pasta de dados.
+- Revogar o aparelho, desligar os avisos nele ou apagar o app desliga os avisos. Com o PC desligado ou travado, nenhum
+  aviso sai.
 
 ## Atualizações
 
@@ -239,6 +257,7 @@ server/alerts.mjs       alertas (limites, atraso e margem para não piscar)
 server/lan.mjs          endereços oferecidos aos aparelhos (rede local, depois Tailscale)
 server/lhm.mjs          leitura do data.json do LibreHardwareMonitor
 server/tailscale.mjs    endereço seguro do Tailscale (status, HTTPS da conta, liga/desliga o Tailscale Serve)
+server/push.mjs         avisos no celular (Web Push: chaves VAPID, mensagem cifrada, envio ao serviço de push)
 server/update.mjs       atualizações (consulta ao GitHub, download conferido pelo SHA-256, pedido de instalação)
 server/http.mjs         caminho dos arquivos estáticos (preso à pasta dist) e leitura do corpo JSON (limite de 4 KB)
 *.test.mjs, *.test.ts   testes automáticos, ao lado do arquivo que testam (npm test)

@@ -12,6 +12,25 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 (nada ainda)
 
+## 1.8.0 · 19/12/2026
+
+Os alertas do PC chegam no celular como notificação, mesmo com o app fechado.
+
+- **[abfa]** Avisos no celular (`server/push.mjs`, botão **Avisos** no painel do aparelho; README, *Avisos no celular*).
+  - Um aparelho pareado liga os avisos em **Avisos → Ligar avisos**; chega um aviso de teste na hora. Cada alerta novo
+    (temperatura, memória, disco, cota de IA) vira uma notificação; tocar nela abre o painel. O mesmo alerta não se repete
+    dentro de 1 hora, nem quando o servidor reinicia.
+  - Padrão Web Push sem dependências, só com o `crypto` do Node: chaves VAPID (RFC 8292) criadas na primeira vez em
+    `push.json`, e mensagem cifrada para cada aparelho (RFC 8291, aes128gcm; teste com o exemplo da própria RFC). O
+    serviço de push (Apple, Google, Mozilla, Microsoft) não vê o texto. Entrega testada num Chrome real pelo serviço do
+    Google, com o service worker recebendo o texto decifrado.
+  - Só aceita inscrições desses serviços (https, sem porta), para um aparelho pareado não conseguir fazer o PC mandar
+    pedidos para outro endereço, como o roteador. A inscrição fica junto do aparelho em `devices.json` e sai quando ele é
+    revogado; o mesmo navegador pareado de novo leva a inscrição consigo, para não avisar em dobro. Uma inscrição que o
+    serviço dá como encerrada (404/410) é apagada.
+  - Precisa do endereço seguro (https). No iPhone, só pelo ícone da Tela de Início; o botão explica o que falta em cada
+    caso (http, Safari, notificações bloqueadas). No PC, a lista de aparelhos pareados mostra um sino em quem recebe.
+
 ## 1.7.0 · 19/12/2026
 
 Endereço seguro pelo Tailscale (`https://<pc>.<tailnet>.ts.net`, com cadeado e sem porta), que transforma o painel num
