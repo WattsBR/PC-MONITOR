@@ -7,7 +7,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createAuth } from "./auth.mjs";
+import { clientIp, createAuth } from "./auth.mjs";
 import { startQuotas } from "./quotas.mjs";
 import { startPing } from "./ping.mjs";
 import { createProcessControl } from "./processes.mjs";
@@ -16,10 +16,13 @@ import { flattenLhm } from "./lhm.mjs";
 import { lanAddresses as lanList } from "./lan.mjs";
 import { readJson, staticPath } from "./http.mjs";
 import { FEED, createUpdater } from "./update.mjs";
+import { createTailscale } from "./tailscale.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dist");
 const PORT = Number(process.env.PORT ?? 5050);
+// Porta exclusiva do Tailscale Serve (endereço seguro), só em 127.0.0.1: tudo o que chega por ela é aparelho de fora.
+const TS_PORT = Number(process.env.TS_PORT ?? PORT + 1000);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const LHM_URL = process.env.LHM_URL ?? "http://127.0.0.1:8085/data.json";
 const HISTORY = 90;
@@ -41,6 +44,14 @@ const alerts = createAlerts({
 });
 
 // PCMON_UPDATE_URL aponta a busca de atualizações para um servidor de teste em vez do GitHub.
+let tsPortReady = false;
+const tailscale = createTailscale({
+  servePort: TS_PORT,
+  mainPort: PORT,
+  servePortReady: () => tsPortReady,
+  log: (m) => console.log(m),
+});
+
 const updater = createUpdater({
   current: VERSION,
   dataDir: DATA_DIR,
@@ -220,7 +231,7 @@ async function api(req, res, pathname) {
   if (pathname === "/api/stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write(`retry: 2000\nevent: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
-    clients.set(res, { ip: req.socket.remoteAddress?.replace("::ffff:", ""), since: Date.now(), deviceId: who.device?.id ?? null });
+    clients.set(res, { ip: clientIp(req), since: Date.now(), deviceId: who.device?.id ?? null });
     req.on("close", () => clients.delete(res));
     return;
   }
@@ -261,7 +272,19 @@ async function api(req, res, pathname) {
   }
 
   if (pathname === "/api/pair/start" && req.method === "POST") {
-    return json(res, 200, { ...auth.startPairing(), lan: lanAddresses() });
+    // O endereço seguro do Tailscale, quando ligado, vem primeiro: funciona em casa e na rua e vira app no iPhone.
+    const ts = await tailscale.info().catch(() => null);
+    const secure = ts?.url ? [{ name: "Tailscale", address: ts.dnsName, url: ts.url, kind: "tailscale-https" }] : [];
+    return json(res, 200, { ...auth.startPairing(), lan: [...secure, ...lanAddresses()] });
+  }
+  if (pathname === "/api/tailscale" && req.method === "GET") {
+    return json(res, 200, await tailscale.info({ force: true }));
+  }
+  if (pathname === "/api/tailscale/serve" && req.method === "POST") {
+    const body = await bodyOf(req, res);
+    if (!body) return;
+    try { return json(res, 200, await (body.on ? tailscale.enable() : tailscale.disable())); }
+    catch (e) { return json(res, 409, { error: e.message }); }
   }
   if (pathname === "/api/pair/cancel" && req.method === "POST") {
     auth.cancelPairing();
@@ -297,15 +320,22 @@ function handle(req, res) {
 }
 
 // Last line of defense: one bad request answers 500 instead of crashing the server for every device.
-const server = http.createServer((req, res) => {
+const guarded = (viaTailscale) => (req, res) => {
   try {
+    if (viaTailscale) req.viaTailscale = true; // auth.mjs: nunca "este PC"; endereço real no X-Forwarded-For
     handle(req, res);
   } catch (e) {
     console.error(e);
     if (!res.headersSent) res.writeHead(500).end();
     else res.destroy();
   }
-});
+};
+const server = http.createServer(guarded(false));
+
+// Entrada do Tailscale Serve (https://<pc>.<tailnet>.ts.net). Só em 127.0.0.1, e o Serve aponta para cá, nunca para PORT.
+const tsServer = http.createServer(guarded(true));
+tsServer.on("error", (e) => console.log(`[tailscale] porta ${TS_PORT} indisponível (${e.code}); endereço seguro desativado`));
+tsServer.listen(TS_PORT, "127.0.0.1", () => { tsPortReady = true; });
 
 // Keeps proxies and idle connections from dropping the stream.
 setInterval(() => { for (const res of clients.keys()) res.write(": ping\n\n"); }, 15000);

@@ -6,7 +6,7 @@ Painel em tempo real dos recursos deste PC, acessível por qualquer aparelho da 
 
 ## Download
 
-Baixe o instalador **[PCMonitor-1.6.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.6.0-x64.msi)**
+Baixe o instalador **[PCMonitor-1.7.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.7.0-x64.msi)**
 (Windows 10/11 64 bits, ~20 MB; não precisa de Node.js). Todas as versões ficam em [Releases](https://github.com/WattsBR/PC-Monitor/releases).
 
 1. Abra o `.msi` e confirme a permissão de administrador (só na instalação).
@@ -44,6 +44,32 @@ lugar, sem abrir porta no roteador. O servidor detecta o endereço do Tailscale 
   do Tailscale: testado com um iPhone pelo 4G, abrindo o PC Monitor 1.4.1 instalado. Na versão de código, a regra de
   `liberar-firewall.cmd` vale para o perfil *Privada*; confira se a rede "Tailscale" está como Privada em
   Configurações → Rede.
+
+### Endereço seguro (https, sem porta) e app no iPhone
+
+Com o HTTPS liberado na conta do Tailscale, o PC Monitor pode responder em **`https://<pc>.<sua-tailnet>.ts.net`**:
+com cadeado, sem número de porta e só para aparelhos da sua conta do Tailscale. Por ele o painel vira um app no iPhone
+(ícone na Tela de Início) e o modo painel consegue manter a tela acesa.
+
+1. **Uma vez, na conta do Tailscale:** em [login.tailscale.com/admin/dns](https://login.tailscale.com/admin/dns), clique em
+   **Enable HTTPS** (em *HTTPS Certificates*). O nome do PC passa a constar num registro público de certificados
+   (Certificate Transparency); o endereço continua abrindo só para a sua conta.
+2. **No PC Monitor:** em **Parear aparelho**, clique em **Ativar endereço seguro**. Não pede administrador. A partir daí a
+   janela de pareamento já abre nesse endereço; **Desligar** desfaz.
+3. **No iPhone, para usar como app:** abra o endereço no Safari, toque em **Compartilhar → Adicionar à Tela de Início**,
+   abra pelo ícone e digite o código **no ícone**. O ícone tem pareamento próprio, separado do Safari (testado num
+   iPhone): por isso, no Safari do iPhone, o link do QR code não pareia sozinho e mostra essas instruções; quem quiser
+   usar só o Safari toca em **Parear**. Pareado pelo ícone, o aparelho aparece como "iPhone (Tela de Início)".
+
+Como funciona: o PC Monitor liga o [Tailscale Serve](https://tailscale.com/kb/1312/serve) (`tailscale serve --bg
+--https=443 http://127.0.0.1:6050`), que entrega os pedidos numa **porta exclusiva** (`127.0.0.1:6050`, ou
+`PORT` + 1000). Tudo o que chega por ela é tratado como aparelho de fora, e o endereço real do aparelho (100.x) vem do
+cabeçalho `X-Forwarded-For`, que o Serve sempre reescreve.
+
+> **Não aponte o Tailscale Serve para a porta 5050.** O Serve repassa o cabeçalho `Host` que o aparelho mandar e
+> entrega o pedido a partir de 127.0.0.1; até a 1.6.0, um aparelho da tailnet com `Host: localhost` passava por
+> "este PC", sem pareamento. A 1.7.0 recusa qualquer pedido com cabeçalhos de proxy como "este PC" e, se encontrar o
+> Serve apontado para a 5050, oferece **Corrigir** na janela de pareamento.
 
 ## Modo painel
 
@@ -197,7 +223,8 @@ Em notebooks, a leitura dos fans depende do suporte do LibreHardwareMonitor ao c
 
 Variáveis de ambiente: `PORT` (5050), `HOST` (0.0.0.0), `LHM_URL`, `AGENT_INTERVAL_MS` (1000),
 `PING_HOST` (1.1.1.1), `PING_PORT` (443), `PCMON_DATA` (`%LOCALAPPDATA%\PC Monitor`: aparelhos pareados e cache das cotas),
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `PCMON_UPDATE_URL` (onde buscar atualizações; padrão: a API de releases do
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `TS_PORT` (`PORT` + 1000: porta exclusiva do endereço seguro do Tailscale, só em
+127.0.0.1), `TAILSCALE_CLI` (caminho do `tailscale.exe`), `PCMON_UPDATE_URL` (onde buscar atualizações; padrão: a API de releases do
 GitHub. Serve para testar a atualização com um servidor local).
 
 ## Estrutura
@@ -211,6 +238,7 @@ server/processes.mjs    encerrar processos (lista de protegidos, checagem de PID
 server/alerts.mjs       alertas (limites, atraso e margem para não piscar)
 server/lan.mjs          endereços oferecidos aos aparelhos (rede local, depois Tailscale)
 server/lhm.mjs          leitura do data.json do LibreHardwareMonitor
+server/tailscale.mjs    endereço seguro do Tailscale (status, HTTPS da conta, liga/desliga o Tailscale Serve)
 server/update.mjs       atualizações (consulta ao GitHub, download conferido pelo SHA-256, pedido de instalação)
 server/http.mjs         caminho dos arquivos estáticos (preso à pasta dist) e leitura do corpo JSON (limite de 4 KB)
 *.test.mjs, *.test.ts   testes automáticos, ao lado do arquivo que testam (npm test)

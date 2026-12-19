@@ -1,4 +1,4 @@
-import type { Device, KillResult, LanAddress, Me, Proc, UpdateState } from "@/types";
+import type { Device, KillResult, LanAddress, Me, Proc, TailscaleInfo, UpdateState } from "@/types";
 
 async function call<T>(url: string, init?: RequestInit & { body?: string }): Promise<T> {
   const res = await fetch(url, {
@@ -24,12 +24,31 @@ export const api = {
   update: () => call<UpdateState>("/api/update"),
   checkUpdate: () => call<UpdateState>("/api/update/check", { method: "POST", body: "{}" }),
   installUpdate: () => call<UpdateState>("/api/update/install", { method: "POST", body: "{}" }),
+  tailscale: () => call<TailscaleInfo>("/api/tailscale"),
+  setTailscaleServe: (on: boolean) => call<TailscaleInfo>("/api/tailscale/serve", { method: "POST", body: JSON.stringify({ on }) }),
   revoke: (id: string) => call<{ ok: boolean }>(`/api/devices/${id}`, { method: "DELETE", body: "{}" }),
 };
 
-/** A friendly default name for this device, from the user agent. */
-export function guessDeviceName() {
-  const ua = navigator.userAgent;
+/** Aberto como app (ícone na Tela de Início), não numa aba do navegador. */
+export function isStandalone() {
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia("(display-mode: standalone)").matches;
+}
+
+/** iPhone ou iPad (o iPad se apresenta como Mac, mas tem tela de toque). */
+export function isIOS(ua = navigator.userAgent, touchPoints = navigator.maxTouchPoints) {
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+}
+
+/**
+ * Nome sugerido para este aparelho. Aberto pelo ícone da Tela de Início, ganha "(Tela de Início)": no iPhone o ícone
+ * tem pareamento próprio, separado do Safari, e assim os dois ficam distinguíveis na lista do PC.
+ */
+export function guessDeviceName(ua = navigator.userAgent, standalone = isStandalone()) {
+  const base = baseDeviceName(ua);
+  return standalone ? `${base} (Tela de Início)` : base;
+}
+
+function baseDeviceName(ua: string) {
   const model = ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/)?.[1];
   if (model && !/^K$/.test(model)) return model.trim();
   if (/iPad/.test(ua)) return "iPad";

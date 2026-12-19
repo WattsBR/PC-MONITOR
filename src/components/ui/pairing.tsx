@@ -1,10 +1,10 @@
 import * as React from "react";
 import qrcode from "qrcode-generator";
-import { Check, Laptop, Loader2, RefreshCw, ShieldCheck, Smartphone, Trash2, X } from "lucide-react";
-import { api, guessDeviceName } from "@/lib/api";
+import { Check, ExternalLink, Laptop, Loader2, Lock, RefreshCw, Share, ShieldCheck, Smartphone, Trash2, TriangleAlert, X } from "lucide-react";
+import { api, guessDeviceName, isIOS, isStandalone } from "@/lib/api";
 import { defaultPairIndex, deviceVia } from "@/lib/net";
 import { cn } from "@/lib/utils";
-import type { Device } from "@/types";
+import type { Device, TailscaleInfo } from "@/types";
 
 const Logo = () => (
   <svg viewBox="0 0 32 32" className="size-10" aria-hidden="true">
@@ -29,6 +29,8 @@ export function PairScreen({ onPaired }: { onPaired: () => void }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const tried = React.useRef(false);
+  // No Safari do iPhone, o ícone da Tela de Início tem pareamento próprio: parear aqui sozinho gastaria o código.
+  const iosBrowser = React.useMemo(() => isIOS() && !isStandalone(), []);
 
   const submit = React.useCallback(async (c: string) => {
     setBusy(true);
@@ -45,8 +47,8 @@ export function PairScreen({ onPaired }: { onPaired: () => void }) {
 
   // Opened from the QR code: the code is in the link, pair right away.
   React.useEffect(() => {
-    if (fromLink.length === 6 && !tried.current) { tried.current = true; submit(fromLink); }
-  }, [fromLink, submit]);
+    if (fromLink.length === 6 && !tried.current && !iosBrowser) { tried.current = true; submit(fromLink); }
+  }, [fromLink, submit, iosBrowser]);
 
   return (
     <div className="mx-auto flex min-h-[80vh] w-full max-w-[380px] flex-col justify-center gap-6">
@@ -58,6 +60,14 @@ export function PairScreen({ onPaired }: { onPaired: () => void }) {
           com a câmera ou digite o código de 6 dígitos abaixo.
         </p>
       </div>
+      {iosBrowser && (
+        <div className="rounded-2xl border border-c-green/40 bg-c-green/10 p-4 text-[13px] leading-relaxed text-muted-foreground">
+          <div className="mb-1 flex items-center gap-2 font-semibold text-foreground"><Share className="size-4 text-c-green" />Vai usar como app?</div>
+          Toque em <b className="text-foreground">Compartilhar</b> → <b className="text-foreground">Adicionar à Tela de Início</b>, abra o
+          PC Monitor pelo ícone novo e digite lá o código{fromLink.length === 6 && <> <b className="font-mono text-foreground">{fromLink}</b></>}.
+          O ícone não aproveita o pareamento feito no Safari. Para usar só no Safari, toque em <b className="text-foreground">Parear</b>.
+        </div>
+      )}
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => { e.preventDefault(); if (code.length === 6) submit(code); }}
@@ -129,6 +139,9 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
   const [justPaired, setJustPaired] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [now, setNow] = React.useState(Date.now());
+  const [ts, setTs] = React.useState<TailscaleInfo | null>(null);
+  const [tsBusy, setTsBusy] = React.useState(false);
+  const [tsError, setTsError] = React.useState<string | null>(null);
   const known = React.useRef<Set<string> | null>(null);
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
 
@@ -149,9 +162,25 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
     }).catch(() => {});
   }, []);
 
+  const loadTs = React.useCallback(() => { api.tailscale().then(setTs).catch(() => {}); }, []);
+
+  /** Liga ou desliga o endereço seguro; depois gera um código novo, para o QR code já usar o endereço certo. */
+  const setServe = async (on: boolean) => {
+    setTsBusy(true);
+    setTsError(null);
+    try {
+      setTs(await api.setTailscaleServe(on));
+      setLanChoice(null);
+      start();
+    } catch (e) {
+      setTsError((e as Error).message);
+    } finally { setTsBusy(false); }
+  };
+
   React.useEffect(() => {
     start();
     loadDevices();
+    loadTs();
     closeRef.current?.focus();
     const poll = setInterval(loadDevices, 2500);
     const clock = setInterval(() => setNow(Date.now()), 1000);
@@ -163,13 +192,14 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
       window.removeEventListener("keydown", esc);
       api.cancelPairing().catch(() => {});
     };
-  }, [start, loadDevices, onClose]);
+  }, [start, loadDevices, loadTs, onClose]);
 
   const lan = pairing?.lan ?? [];
   const lanIdx = lanChoice !== null && lanChoice < lan.length ? lanChoice : defaultPairIndex(lan);
   const hasTailscale = lan.some((a) => a.kind === "tailscale");
   const url = lan[lanIdx] && pairing ? `${lan[lanIdx].url}/?pair=${pairing.code}` : null;
-  const viaTailscale = lan[lanIdx]?.kind === "tailscale";
+  const kind = lan[lanIdx]?.kind;
+  const viaTailscale = kind === "tailscale" || kind === "tailscale-https";
   const left = pairing ? Math.max(0, Math.round((pairing.expiresAt - now) / 1000)) : 0;
   const expired = !!pairing && left === 0;
 
@@ -214,6 +244,11 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
                 <li>
                   <b className="text-foreground">1.</b> Ligue o Tailscale no celular, na mesma conta deste PC. Assim o painel abre
                   em casa e na rua, com um pareamento só.
+                  {kind === "tailscale-https" && (
+                    <> No <b className="text-foreground">iPhone</b>, para usar como app: abra o endereço no Safari, toque em
+                    Compartilhar → Adicionar à Tela de Início e digite o código <b className="text-foreground">no ícone</b> (ele tem
+                    pareamento próprio).</>
+                  )}
                 </li>
               ) : (
                 <li>
@@ -222,7 +257,7 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
                 </li>
               )}
               <li><b className="text-foreground">2.</b> Aponte a câmera para o QR code e abra o link.</li>
-              <li><b className="text-foreground">3.</b> Ou abra <span className="font-mono text-foreground">{lan[lanIdx]?.url.replace("http://", "") ?? "…"}</span> e digite o código:</li>
+              <li><b className="text-foreground">3.</b> Ou abra <span className="font-mono text-foreground">{lan[lanIdx]?.url.replace(/^https?:\/\//, "") ?? "…"}</span> e digite o código:</li>
             </ol>
             <div className="flex items-baseline gap-3">
               <span className={cn("font-mono text-[40px] font-medium leading-none tracking-[0.12em] tnum", (expired || justPaired) && "text-muted-foreground line-through")}>
@@ -233,17 +268,19 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
               )}
             </div>
             {lan.length > 1 && (
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <label className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                 Rede
-                <select className="h-8 rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground" value={lanIdx} onChange={(e) => setLanChoice(Number(e.target.value))}>
+                <select className="h-8 min-w-0 flex-1 truncate rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground" value={lanIdx} onChange={(e) => setLanChoice(Number(e.target.value))}>
                   {lan.map((a, i) => (
                     <option key={a.address} value={i}>
-                      {a.kind === "tailscale" ? `Tailscale · em casa e na rua · ${a.address}` : `Só em casa · ${a.address} · ${a.name}`}
+                      {a.kind === "tailscale-https" ? `Seguro (https) · em casa e na rua · ${a.address}`
+                        : a.kind === "tailscale" ? `Tailscale · em casa e na rua · ${a.address}` : `Só em casa · ${a.address} · ${a.name}`}
                     </option>
                   ))}
                 </select>
               </label>
             )}
+            <SecureAddress ts={ts} busy={tsBusy} error={tsError} onServe={setServe} onRecheck={loadTs} />
           </div>
         </div>
 
@@ -285,6 +322,64 @@ export function PairDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * O endereço seguro do Tailscale (https://<pc>.<tailnet>.ts.net): ligar, corrigir, desligar, ou o que falta na conta.
+ * Não aparece quando o PC não tem Tailscale ligado.
+ */
+function SecureAddress({ ts, busy, error, onServe, onRecheck }: {
+  ts: TailscaleInfo | null; busy: boolean; error: string | null; onServe: (on: boolean) => void; onRecheck: () => void;
+}) {
+  if (!ts?.installed || !ts.running || !ts.dnsName) return null;
+  const box = "rounded-xl border border-border bg-muted/40 p-3 text-[12px] leading-relaxed text-muted-foreground";
+  const small = cn(ghostBtn, "h-8 px-2.5 text-xs");
+  const err = error && <p role="alert" className="mt-2 text-destructive">{error}</p>;
+
+  if (ts.serve === "on") {
+    return (
+      <div className={cn(box, "flex flex-wrap items-center gap-2")}>
+        <Lock className="size-3.5 text-c-green" />
+        <span>Endereço seguro ativo: <span className="font-mono text-foreground">{ts.url?.replace("https://", "")}</span></span>
+        <button type="button" className={cn(small, "ml-auto")} disabled={busy} onClick={() => onServe(false)}>Desligar</button>
+        {err}
+      </div>
+    );
+  }
+  if (ts.serve === "legacy") {
+    return (
+      <div className={cn(box, "border-c-orange/50")}>
+        <div className="flex items-center gap-2 font-semibold text-foreground"><TriangleAlert className="size-3.5 text-c-orange" />Endereço seguro configurado do jeito antigo</div>
+        O Tailscale Serve deste PC aponta para a porta principal do PC Monitor. Corrigir faz ele usar a porta exclusiva do
+        endereço seguro, e os aparelhos passam a aparecer com o endereço real.
+        <div className="mt-2"><button type="button" className={small} disabled={busy} onClick={() => onServe(true)}>{busy ? <Loader2 className="size-3.5 animate-spin" /> : null}Corrigir</button></div>
+        {err}
+      </div>
+    );
+  }
+  if (ts.serve === "other") {
+    return <div className={box}>A porta 443 do Tailscale deste PC já é usada por outra configuração do Tailscale Serve; o endereço seguro do PC Monitor não foi ligado.</div>;
+  }
+  if (!ts.httpsEnabled) {
+    return (
+      <div className={box}>
+        <div className="flex items-center gap-2 font-semibold text-foreground"><Lock className="size-3.5" />Endereço seguro (https), sem porta e que vira app no iPhone</div>
+        Falta liberar o HTTPS na sua conta do Tailscale, uma vez: abra a{" "}
+        <a className="inline-flex items-center gap-1 text-foreground underline underline-offset-2" href={ts.adminUrl} target="_blank" rel="noopener noreferrer">página DNS do Tailscale<ExternalLink className="size-3" /></a>{" "}
+        e clique em <b className="text-foreground">Enable HTTPS</b>. O nome deste PC ({ts.dnsName}) passa a constar num registro público de certificados; o endereço continua abrindo só para a sua conta do Tailscale.
+        <div className="mt-2"><button type="button" className={small} onClick={onRecheck}><RefreshCw className="size-3.5" />Verificar de novo</button></div>
+      </div>
+    );
+  }
+  return (
+    <div className={cn(box, "border-c-green/40")}>
+      <div className="flex items-center gap-2 font-semibold text-foreground"><Lock className="size-3.5 text-c-green" />Endereço seguro disponível</div>
+      <span className="font-mono text-foreground">https://{ts.dnsName}</span>: com cadeado, sem porta, só para a sua conta do Tailscale.
+      No iPhone vira app na Tela de Início. Os aparelhos continuam precisando de pareamento.
+      <div className="mt-2"><button type="button" className={small} disabled={busy} onClick={() => onServe(true)}>{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Lock className="size-3.5" />}Ativar endereço seguro</button></div>
+      {err}
     </div>
   );
 }
