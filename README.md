@@ -100,6 +100,9 @@ Abra `http://localhost:5050` aqui, ou o endereço `http://<ip-da-rede>:5050` que
 Se outros aparelhos não conseguirem abrir, execute `liberar-firewall.cmd` **como administrador**
 (cria a regra de entrada TCP 5050 apenas no perfil de rede *Privada*). A rede Wi-Fi precisa estar marcada como Privada no Windows.
 
+Testes: `npm test` (Vitest; servidor e interface, sem tocar no PC: nenhum processo é encerrado e nenhum dado real é lido; arquivos só em pastas temporárias).
+O GitHub roda os testes e o build em cada pull request.
+
 Desenvolvimento com hot reload: `npm run dev` (Vite em `:5173`, proxy de `/api` para `:5050`).
 Se o PC Monitor instalado já estiver usando a 5050, rode em outra porta: `$env:PORT=5051; npm run dev`
 (o servidor e o proxy do Vite usam a mesma variável).
@@ -166,7 +169,11 @@ server/auth.mjs         pareamento de aparelhos (código + cookie), checagens de
 server/quotas.mjs       cotas de IA (Claude via OAuth do Claude Code, Codex via logs locais)
 server/ping.mjs         latência TCP
 server/processes.mjs    encerrar processos (lista de protegidos, checagem de PID)
-server/alerts.mjs       alertas (limites, atraso e margem para não piscar); testes em alerts.test.mjs (npm test)
+server/alerts.mjs       alertas (limites, atraso e margem para não piscar)
+server/lan.mjs          endereços oferecidos aos aparelhos (rede local, depois Tailscale)
+server/lhm.mjs          leitura do data.json do LibreHardwareMonitor
+*.test.mjs, *.test.ts   testes automáticos, ao lado do arquivo que testam (npm test)
+.github/workflows/      CI: testes e build em cada push e pull request
 server/agent.ps1        coletor de sensores (uma linha JSON por amostra)
 public/                 manifesto PWA, ícones e service worker
 src/components/ui/      card, gráficos SVG e o painel (system-bento.tsx)
