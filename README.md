@@ -69,6 +69,8 @@ Se outros aparelhos não conseguirem abrir, execute `liberar-firewall.cmd` **com
 (cria a regra de entrada TCP 5050 apenas no perfil de rede *Privada*). A rede Wi-Fi precisa estar marcada como Privada no Windows.
 
 Desenvolvimento com hot reload: `npm run dev` (Vite em `:5173`, proxy de `/api` para `:5050`).
+Se o PC Monitor instalado já estiver usando a 5050, rode em outra porta: `$env:PORT=5051; npm run dev`
+(o servidor e o proxy do Vite usam a mesma variável).
 
 ## Instalador MSI
 
@@ -135,4 +137,13 @@ server/processes.mjs    encerrar processos (lista de protegidos, checagem de PID
 server/agent.ps1        coletor de sensores (uma linha JSON por amostra)
 public/                 manifesto PWA, ícones e service worker
 src/components/ui/      card, gráficos SVG e o painel (system-bento.tsx)
+CHANGELOG.md            o que mudou em cada versão e quem fez
 ```
+
+## Colaboração
+
+O projeto é do **Walter** (`WattsBR`) e tem um colaborador, **abfa**. Para ficar claro quem fez o quê:
+
+- cada mudança entra no [CHANGELOG.md](CHANGELOG.md), em *Não lançado*; as do abfa levam a marca **[abfa]**;
+- os commits do abfa saem com o autor `abfa`, então `git log --author=abfa` lista só o que ele mudou;
+- o abfa trabalha em branches próprios e abre pull request para o Walter revisar antes de entrar na `main`.
