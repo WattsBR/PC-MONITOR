@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bits, bytes, clamp, duration, num, rate } from "@/lib/utils";
+import { bits, bytes, clamp, duration, num, rate, versionLabel } from "@/lib/utils";
 
 const GB = 1024 ** 3;
 
@@ -35,4 +35,10 @@ test("durations", () => {
 
 test("clamp", () => {
   expect([clamp(-5), clamp(50), clamp(150), clamp(5, 10, 20)]).toEqual([0, 50, 100, 10]);
+});
+
+test("version label: version plus build date as dd/mm/yyyy", () => {
+  expect(versionLabel("1.5.0", "2026-12-19")).toBe("PC Monitor 1.5.0 · 19/12/2026");
+  expect(versionLabel("1.5.0", "")).toBe("PC Monitor 1.5.0");
+  expect(versionLabel(undefined, "2026-01-02")).toBe("PC Monitor ? · 02/01/2026");
 });

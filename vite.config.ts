@@ -3,8 +3,13 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+// Data local (AAAA-MM-DD) em que o painel foi compilado. No MSI é o dia em que a versão foi gerada; o cabeçalho a mostra.
+const now = new Date();
+const buildDate = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: { __BUILD_DATE__: JSON.stringify(buildDate) },
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   server: {
     host: true,
