@@ -10,6 +10,7 @@ import { AreaChart, CountUp, Meter, MirrorWave, Ring, heat, tempColor, useTip } 
 import { bits, bytes, clamp, cn, duration, num, rate, versionLabel } from "@/lib/utils";
 import { QuotasCard } from "@/components/ui/quotas";
 import { AlertsBar } from "@/components/ui/alerts";
+import { UpdateBar, UpdateCheck, useUpdate } from "@/components/ui/update";
 import { AllProcessesDialog, EndProcessDialog } from "@/components/ui/process-control";
 import { api } from "@/lib/api";
 import type { Me, Proc, Sensor, Snapshot, StaticInfo, Tick } from "@/types";
@@ -65,7 +66,7 @@ function systemName(s: StaticInfo | null) {
   return ok(s?.system.family) || ok(s?.system.model) || (s?.system.board ? `Placa-mãe ${s.system.board}` : "");
 }
 
-function Header({ snap, t, connected, me, onDesk, onPair }: { snap: Snapshot; t: Tick; connected: boolean; me: Me; onDesk: () => void; onPair: () => void }) {
+function Header({ snap, t, connected, me, update, onDesk, onPair }: { snap: Snapshot; t: Tick; connected: boolean; me: Me; update: ReturnType<typeof useUpdate>; onDesk: () => void; onPair: () => void }) {
   const s = snap.static;
   const { dark, toggle } = useTheme();
   const lan = snap.lan[0];
@@ -86,6 +87,7 @@ function Header({ snap, t, connected, me, onDesk, onPair }: { snap: Snapshot; t:
         </p>
         <p className="mt-0.5 text-[12px] text-muted-foreground/70" title="Versão do PC Monitor e data em que ela foi gerada">
           {versionLabel(me.version, __BUILD_DATE__)}
+          {me.local && <UpdateCheck update={update} />}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -879,10 +881,12 @@ export function SystemBento({ snap, connected, me, onDesk, onPair }: { snap: Sna
   const [shown, setShown] = React.useState(false);
   React.useEffect(() => { const r = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(r); }, []);
   const e = (i: number) => enterClass(shown, i);
+  const update = useUpdate();
 
   return (
     <div className="mx-auto w-full max-w-[1440px]">
-      <Header snap={snap} t={t} connected={connected} me={me} onDesk={onDesk} onPair={onPair} />
+      <Header snap={snap} t={t} connected={connected} me={me} update={update} onDesk={onDesk} onPair={onPair} />
+      <UpdateBar update={update} local={me.local} className="mt-4" />
       <AlertsBar alerts={t.alerts} className="mt-4" />
       <div className="mt-4 grid grid-cols-12 gap-4">
         {/* Left: everything about the processor, then the GPU. When this column is the shorter one, the spare height

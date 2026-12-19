@@ -100,6 +100,22 @@ export type Quota = {
 
 export type Me = { local: boolean; paired: boolean; device: string | null; version: string; pairing: boolean };
 
+/** GET /api/update: versão instalada, a mais recente no GitHub e o andamento do download/instalação. */
+export type UpdateState = {
+  current: string;
+  latest: string | null;
+  available: boolean;
+  notes: string;
+  page: string;
+  publishedAt: string | null;
+  checkedAt: number | null;
+  checking: boolean;
+  error: string | null;
+  autoCheck: boolean;
+  download: { status: "idle" | "downloading" | "ready" | "error"; version: string | null; received: number; total: number; error: string | null; readyAt?: number | null };
+  install: { version: string; requestedAt: number; launchedAt: number | null } | null;
+};
+
 export type Device = { id: string; name: string; created: number; lastSeen: number; ip: string; online: boolean };
 
 export type HistoryPoint = { at: number; cpu: number; mhz: number; mem: number; commit: number; gpu: number; gpuBy?: Record<string, number>; rx: number; tx: number; ping: number | null };

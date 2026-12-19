@@ -1,4 +1,4 @@
-import type { Device, KillResult, LanAddress, Me, Proc } from "@/types";
+import type { Device, KillResult, LanAddress, Me, Proc, UpdateState } from "@/types";
 
 async function call<T>(url: string, init?: RequestInit & { body?: string }): Promise<T> {
   const res = await fetch(url, {
@@ -21,6 +21,9 @@ export const api = {
   processes: () => call<{ at: number; processes: Proc[] }>("/api/processes"),
   kill: (p: { pid: number; name: string; force: boolean; all?: boolean }) =>
     call<KillResult>("/api/processes/kill", { method: "POST", body: JSON.stringify(p) }),
+  update: () => call<UpdateState>("/api/update"),
+  checkUpdate: () => call<UpdateState>("/api/update/check", { method: "POST", body: "{}" }),
+  installUpdate: () => call<UpdateState>("/api/update/install", { method: "POST", body: "{}" }),
   revoke: (id: string) => call<{ ok: boolean }>(`/api/devices/${id}`, { method: "DELETE", body: "{}" }),
 };
 

@@ -6,13 +6,16 @@ Painel em tempo real dos recursos deste PC, acessível por qualquer aparelho da 
 
 ## Download
 
-Baixe o instalador **[PCMonitor-1.5.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.5.0-x64.msi)**
+Baixe o instalador **[PCMonitor-1.6.0-x64.msi](https://github.com/WattsBR/PC-Monitor/releases/latest/download/PCMonitor-1.6.0-x64.msi)**
 (Windows 10/11 64 bits, ~20 MB; não precisa de Node.js). Todas as versões ficam em [Releases](https://github.com/WattsBR/PC-Monitor/releases).
 
 1. Abra o `.msi` e confirme a permissão de administrador (só na instalação).
 2. O ícone do PC Monitor aparece na bandeja do Windows; duplo clique abre o painel.
 3. Para usar no celular, clique em **Parear celular ou tablet…** no menu da bandeja (ou em *Parear aparelho* no painel)
    e leia o QR code com a câmera. A rede Wi-Fi precisa estar marcada como **Privada** no Windows.
+
+Da 1.6.0 em diante, o PC Monitor avisa quando sai uma versão nova e a instala com um clique (veja [Atualizações](#atualizações)).
+Quem tem uma versão anterior precisa instalar a 1.6.0 manualmente uma vez.
 
 ## Pareamento e privacidade
 
@@ -63,6 +66,37 @@ O alerta some sozinho quando o problema passa; o **×** esconde um aviso neste a
 A margem entre disparar e sumir evita que o aviso fique piscando quando o valor oscila perto do limite. Os limites são fixos
 (`LIMITS` em `server/alerts.mjs`). Cada alerta que começa ou termina também vai para o log do servidor (`[alerta] …`).
 No celular o aviso fica só dentro da página: o navegador só permite notificações em conexão segura (HTTPS).
+
+## Atualizações
+
+O PC Monitor consulta a [versão mais recente publicada no GitHub](https://github.com/WattsBR/PC-Monitor/releases/latest)
+30 s depois de ligar e depois a cada 12 h. Quando há uma versão nova:
+
+- o painel mostra uma faixa **"PC Monitor X disponível"**, com *Ver novidades* e *Instalar agora*. Nos aparelhos pareados a
+  faixa só avisa: a instalação pede a confirmação de administrador do Windows, que só pode ser dada no próprio PC;
+- o ícone da bandeja mostra uma notificação do Windows (uma vez por versão); clicar nela mostra as novidades e pergunta se
+  instala agora.
+
+Para buscar na hora: **Buscar atualizações** ao lado da versão, no cabeçalho do painel (só no próprio PC), ou
+**Buscar atualizações…** no menu da bandeja. A busca automática pode ser desligada no menu da bandeja
+(*Buscar atualizações automaticamente*).
+
+Ao clicar em **Instalar agora**:
+
+1. o servidor baixa o MSI para `%LOCALAPPDATA%\PC Monitor\updates` e confere o SHA-256 que o GitHub publica para o arquivo.
+   Se não conferir, o arquivo é apagado e nada é instalado;
+2. a bandeja confere de novo (pasta, nome, SHA-256, que o MSI é do PC Monitor pelo `UpgradeCode` e que é mais novo que o
+   instalado) e abre o instalador;
+3. o Windows pede a confirmação de administrador; o instalador fecha o PC Monitor, instala e o reabre. Os aparelhos
+   pareados e as preferências continuam, e o painel aberto recarrega sozinho na versão nova.
+
+Nada é instalado sem um clique de alguém no PC. A consulta ao GitHub não envia dados do PC: o GitHub vê só o IP e a
+versão instalada (no `User-Agent`). O log da instalação fica em `%LOCALAPPDATA%\PC Monitor\updates\install-<versão>.log`.
+
+**Para publicar uma versão** que os PCs encontrem: crie a release no GitHub com a tag `vX.Y.Z`, sem marcar *pre-release*,
+e anexe **um único** `PCMonitor-X.Y.Z-x64.msi` da mesma versão (`npm run msi`). Rascunhos e *pre-releases* são ignorados.
+Como quem publica uma release passa a entregar programa a todos os PCs, mantenha a verificação em duas etapas ligada nas
+contas com acesso ao repositório.
 
 ## Encerrar processos
 
@@ -121,9 +155,11 @@ O MSI (Windows 64 bits, pede UAC):
 - instala em `C:\Program Files\PC Monitor` com atalhos no Menu Iniciar e na Área de Trabalho;
 - cria a regra de firewall "PC Monitor" (TCP 5050, somente a sub-rede local) e a remove na desinstalação;
 - abre o **PCMonitor.exe** ao final: ícone na bandeja que mantém o servidor rodando em segundo plano
-  (duplo clique abre o painel; menu com copiar endereço da rede, iniciar com o Windows, reiniciar servidor, log e sair);
+  (duplo clique abre o painel; menu com copiar endereço da rede, iniciar com o Windows, buscar atualizações, reiniciar
+  servidor, log e sair);
 - liga "Iniciar com o Windows" na primeira execução (desligável no menu da bandeja);
-- atualiza versões anteriores automaticamente — para publicar uma nova, aumente `version` no `package.json`.
+- atualiza versões anteriores automaticamente — para publicar uma nova, aumente `version` no `package.json` e veja
+  [Atualizações](#atualizações).
 
 Log do servidor: `%LOCALAPPDATA%\PC Monitor\server.log`. Instalação silenciosa: `msiexec /i PCMonitor-1.0.0-x64.msi /qn`
 (nesse modo o app não é aberto automaticamente; ele inicia no próximo login ou pelo atalho).
@@ -159,7 +195,8 @@ Em notebooks, a leitura dos fans depende do suporte do LibreHardwareMonitor ao c
 
 Variáveis de ambiente: `PORT` (5050), `HOST` (0.0.0.0), `LHM_URL`, `AGENT_INTERVAL_MS` (1000),
 `PING_HOST` (1.1.1.1), `PING_PORT` (443), `PCMON_DATA` (`%LOCALAPPDATA%\PC Monitor`: aparelhos pareados e cache das cotas),
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME`.
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `PCMON_UPDATE_URL` (onde buscar atualizações; padrão: a API de releases do
+GitHub. Serve para testar a atualização com um servidor local).
 
 ## Estrutura
 
@@ -172,6 +209,7 @@ server/processes.mjs    encerrar processos (lista de protegidos, checagem de PID
 server/alerts.mjs       alertas (limites, atraso e margem para não piscar)
 server/lan.mjs          endereços oferecidos aos aparelhos (rede local, depois Tailscale)
 server/lhm.mjs          leitura do data.json do LibreHardwareMonitor
+server/update.mjs       atualizações (consulta ao GitHub, download conferido pelo SHA-256, pedido de instalação)
 server/http.mjs         caminho dos arquivos estáticos (preso à pasta dist) e leitura do corpo JSON (limite de 4 KB)
 *.test.mjs, *.test.ts   testes automáticos, ao lado do arquivo que testam (npm test)
 .github/workflows/      CI: testes e build em cada push e pull request

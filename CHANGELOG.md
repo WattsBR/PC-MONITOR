@@ -10,6 +10,35 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
+(nada ainda)
+
+## 1.6.0 · 19/12/2026
+
+O PC Monitor passa a se atualizar: avisa quando sai uma versão nova e a instala com um clique. Quem tem a 1.5.0 ou
+anterior precisa instalar esta manualmente uma vez; daí em diante, as próximas chegam pelo próprio programa.
+
+- **[abfa]** Atualizações (`server/update.mjs`, bandeja, painel; README, seção *Atualizações*).
+  - O servidor consulta a release mais recente do GitHub 30 s depois de ligar e a cada 12 h. Aceita só uma release
+    liberada (sem *pre-release* nem rascunho) com um único `PCMonitor-X.Y.Z-x64.msi` da mesma versão da tag, baixado do
+    repositório oficial e com o SHA-256 publicado pelo GitHub. "Buscar atualizações" consulta na hora (no máximo uma vez
+    a cada 30 s).
+  - Painel: faixa "PC Monitor X disponível" com *Ver novidades* e *Instalar agora* (este só no próprio PC), andamento
+    do download, e **Buscar atualizações** ao lado da versão no cabeçalho. O painel recarrega sozinho quando o servidor
+    volta com outra versão.
+  - Bandeja: notificação do Windows uma vez por versão; clicar mostra as novidades e pergunta se instala. Menu com
+    *Buscar atualizações…* e *Buscar atualizações automaticamente* (desligável; a preferência fica em
+    `%LOCALAPPDATA%\PC Monitor\update.json`).
+  - Instalar: o servidor baixa o MSI para `%LOCALAPPDATA%\PC Monitor\updates` e confere o SHA-256; a bandeja confere de
+    novo (pasta, nome, SHA-256, `UpgradeCode` do PC Monitor, versão mais nova que a instalada) e abre o instalador.
+    O instalador é aberto por um `cmd` que termina logo, porque o MSI fecha o PC Monitor com `taskkill /T`, que levaria
+    junto um instalador aberto direto pela bandeja. A janela é a normal (sem `/passive`), a única em que o MSI roda o
+    `LaunchApp` e reabre o PC Monitor no fim.
+  - `PCMON_UPDATE_URL` aponta a busca para outro servidor, para testar sem publicar nada.
+  - Testado de ponta a ponta com um servidor local no papel do GitHub: 1.5.98 instalada achou a 1.5.99, o *Instalar
+    agora* do painel baixou e conferiu o MSI e abriu o instalador em 2,5 s, e depois da confirmação do Windows o
+    PC Monitor voltou sozinho como 1.5.99, cerca de 5 s fora do ar.
+- **[abfa]** O log do servidor (`server.log`) mostrava acentos estragados ("versÃ£o"): a bandeja lia a saída do Node
+  na codificação do Windows, e agora lê em UTF-8.
 - **[abfa]** CI (`.github/workflows/ci.yml`): `actions/checkout` e `actions/setup-node` passam da v4 para a v5. A v4
   roda em Node 20, que o GitHub está descontinuando e já marcava com aviso; a v5 roda em Node 24. Não muda nada no
   programa.
