@@ -10,6 +10,14 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
+- **[abfa]** Alertas: temperatura alta, RAM quase esgotada, disco quase cheio e cota de IA no fim. O servidor avalia a
+  cada amostra (`server/alerts.mjs`), mesmo sem painel aberto; o aviso aparece no topo do painel e do modo painel
+  (`src/components/ui/alerts.tsx`) e como notificação do Windows pela bandeja, que consulta a nova rota `/api/alerts`.
+  Limites fixos, documentados na seção *Alertas* do README. Primeiros testes automáticos do projeto: `npm test`.
+- **[abfa]** Correção na bandeja: as consultas ao servidor usavam `localhost`, que no .NET tenta o IPv6 primeiro e leva
+  ~2 s para cair no IPv4 — mais que o limite de 1,5 s. Por isso "Copiar endereço da rede" e o aviso de início não
+  mostravam o IP da rede. Agora a bandeja consulta `127.0.0.1` (o navegador continua abrindo `localhost`).
+
 - **[abfa]** Correção: o gráfico de cada GPU (no painel e no modo painel) caía para 0 % depois de 90 segundos
   com a página aberta. O navegador montava os pontos novos do histórico sem o uso por placa (`gpuBy`), que só
   vinha no carregamento inicial (`src/hooks/use-system-stream.ts`).

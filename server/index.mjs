@@ -11,6 +11,7 @@ import { createAuth } from "./auth.mjs";
 import { startQuotas } from "./quotas.mjs";
 import { startPing } from "./ping.mjs";
 import { createProcessControl } from "./processes.mjs";
+import { createAlerts } from "./alerts.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dist");
@@ -28,6 +29,11 @@ const quotas = startQuotas(DATA_DIR, () => {});
 const ping = startPing({
   host: process.env.PING_HOST ?? "1.1.1.1",
   port: Number(process.env.PING_PORT ?? 443),
+});
+
+const alerts = createAlerts({
+  onRaise: (a) => console.log(`[alerta] ${a.title}. ${a.detail}`),
+  onClear: (a) => console.log(`[alerta] normalizado: ${a.title}`),
 });
 
 const state = { static: null, latest: null, history: [], lhm: null, lhmOk: false, procs: { at: 0, list: [] }, agentPid: null };
@@ -76,6 +82,7 @@ function onTick(tick) {
     ping: ping(),
     quotas: quotas(),
   };
+  sample.alerts = alerts.update(sample);
   state.latest = sample;
   state.history.push({
     at: now,
@@ -228,6 +235,9 @@ async function api(req, res, pathname) {
   if (!who) return json(res, 401, { error: "Aparelho não pareado." });
 
   if (pathname === "/api/snapshot") return json(res, 200, snapshot());
+
+  // Small and stable, for the tray app's Windows notifications (it polls every few seconds).
+  if (pathname === "/api/alerts" && req.method === "GET") return json(res, 200, { alerts: alerts.active() });
 
   if (pathname === "/api/stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });

@@ -9,6 +9,7 @@ import { linkSpeed, netTypeIcon, netTypeLabel, primaryAdapter, wifiSummary } fro
 import { AreaChart, CountUp, Meter, MirrorWave, Ring, heat, tempColor, useTip } from "@/components/ui/charts";
 import { bits, bytes, clamp, cn, duration, num, rate } from "@/lib/utils";
 import { QuotasCard } from "@/components/ui/quotas";
+import { AlertsBar } from "@/components/ui/alerts";
 import { AllProcessesDialog, EndProcessDialog } from "@/components/ui/process-control";
 import { api } from "@/lib/api";
 import type { Me, Proc, Sensor, Snapshot, StaticInfo, Tick } from "@/types";
@@ -879,6 +880,7 @@ export function SystemBento({ snap, connected, me, onDesk, onPair }: { snap: Sna
   return (
     <div className="mx-auto w-full max-w-[1440px]">
       <Header snap={snap} t={t} connected={connected} me={me} onDesk={onDesk} onPair={onPair} />
+      <AlertsBar alerts={t.alerts} className="mt-4" />
       <div className="mt-4 grid grid-cols-12 gap-4">
         {/* Left: everything about the processor, then the GPU. When this column is the shorter one, the spare height
             goes 3:2 to the usage and frequency charts; when it is the taller one, storage stretches on the right. */}
