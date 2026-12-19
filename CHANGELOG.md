@@ -10,7 +10,9 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
-(nada ainda)
+- **[abfa]** CI (`.github/workflows/ci.yml`): `actions/checkout` e `actions/setup-node` passam da v4 para a v5. A v4
+  roda em Node 20, que o GitHub está descontinuando e já marcava com aviso; a v5 roda em Node 24. Não muda nada no
+  programa.
 
 ## 1.5.0 · 19/12/2026
 
