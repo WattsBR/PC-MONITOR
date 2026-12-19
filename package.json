@@ -7,6 +7,7 @@
     "dev": "concurrently -k -n server,web \"node server/index.mjs\" \"vite\"",
     "build": "tsc --noEmit && vite build",
     "start": "node server/index.mjs",
+    "test": "node --test \"server/*.test.mjs\"",
     "msi": "powershell -NoProfile -ExecutionPolicy Bypass -File installer/build.ps1"
   },
   "dependencies": {

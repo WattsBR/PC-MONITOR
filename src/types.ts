@@ -68,6 +68,18 @@ export type Tick = {
   sensors: Sensor[] | null;
   ping: Ping | null;
   quotas: { claude: Quota; codex: Quota } | null;
+  /** Active alerts, most severe first (server/alerts.mjs); missing on servers older than this feature. */
+  alerts?: Alert[];
+};
+
+export type Alert = {
+  id: string;
+  kind: "temp" | "memory" | "disk" | "quota";
+  level: "critical" | "warning";
+  title: string;
+  detail: string;
+  /** When it started (ms). With the id, identifies one occurrence: a new one gets a new `since`. */
+  since: number;
 };
 
 export type Ping = { target: string; ms: number | null; avg: number | null; jitter: number; loss: number };

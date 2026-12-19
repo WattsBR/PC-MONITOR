@@ -2,6 +2,7 @@
 // and offers a tray menu (open dashboard, copy LAN address, autostart, quit).
 // Compiled with the .NET Framework csc (C# 5), see installer/build.ps1.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -9,6 +10,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -16,6 +18,9 @@ static class Program
 {
     public const int Port = 5050;
     public static readonly string LocalUrl = "http://localhost:" + Port;
+    // For the tray's own requests. "localhost" tries ::1 first; the server listens on IPv4 only, and on Windows a
+    // refused ::1 connection takes ~2 s, longer than our 1.5 s timeouts. The server trusts 127.0.0.1 as local too.
+    public static readonly string ApiUrl = "http://127.0.0.1:" + Port;
 
     [STAThread]
     static void Main(string[] args)
@@ -56,6 +61,9 @@ sealed class TrayContext : ApplicationContext
     readonly ToolStripMenuItem copyItem, autostartItem;
     readonly System.Windows.Forms.Timer restartTimer = new System.Windows.Forms.Timer { Interval = 3000 };
     readonly SynchronizationContext ui;
+    readonly System.Threading.Timer alertTimer;
+    readonly object alertLock = new object();
+    HashSet<string> seenAlerts = new HashSet<string>();
     Process server;
     StreamWriter log;
     bool quitting;
@@ -105,7 +113,75 @@ sealed class TrayContext : ApplicationContext
         restartTimer.Tick += delegate { restartTimer.Stop(); StartServer(); };
         StartServer();
         ThreadPool.QueueUserWorkItem(delegate { AnnounceWhenReady(openBrowser); });
+        // First check after the "PC Monitor rodando" balloon, then every 5 s.
+        alertTimer = new System.Threading.Timer(delegate { CheckAlerts(); }, null, 15000, 5000);
     }
+
+    /* ---------------- alerts -> Windows notifications ---------------- */
+
+    /// <summary>Shows a notification for each alert that is new since the last check (id + start time).</summary>
+    void CheckAlerts()
+    {
+        if (!Monitor.TryEnter(alertLock)) return;
+        try
+        {
+            var list = FetchAlerts();
+            if (list == null) return; // server restarting: keep what we already showed
+            var current = new HashSet<string>();
+            var fresh = new List<Dictionary<string, object>>();
+            foreach (var a in list)
+            {
+                var key = Str(a, "id") + "|" + Str(a, "since");
+                current.Add(key);
+                if (!seenAlerts.Contains(key)) fresh.Add(a);
+            }
+            seenAlerts = current;
+            var count = list.Count;
+            ui.Post(delegate
+            {
+                tray.Text = count == 0 ? "PC Monitor · porta " + Program.Port : "PC Monitor · " + count + (count == 1 ? " alerta" : " alertas");
+                if (fresh.Count == 0) return;
+                var critical = fresh.Exists(a => Str(a, "level") == "critical");
+                var title = fresh.Count == 1 ? Str(fresh[0], "title") : fresh.Count + " alertas no PC Monitor";
+                var text = fresh.Count == 1 ? Str(fresh[0], "detail") : string.Join("\n", fresh.ConvertAll(a => Str(a, "title")));
+                tray.ShowBalloonTip(10000, Cut(title, 63), Cut(text, 250), critical ? ToolTipIcon.Warning : ToolTipIcon.Info);
+            }, null);
+        }
+        finally { Monitor.Exit(alertLock); }
+    }
+
+    static List<Dictionary<string, object>> FetchAlerts()
+    {
+        try
+        {
+            var req = (HttpWebRequest)WebRequest.Create(Program.ApiUrl + "/api/alerts");
+            req.Timeout = 1500;
+            req.Proxy = null;
+            using (var res = req.GetResponse())
+            using (var rd = new StreamReader(res.GetResponseStream(), System.Text.Encoding.UTF8))
+            {
+                var root = new JavaScriptSerializer().DeserializeObject(rd.ReadToEnd()) as Dictionary<string, object>;
+                object raw;
+                if (root == null || !root.TryGetValue("alerts", out raw) || !(raw is object[])) return null;
+                var list = new List<Dictionary<string, object>>();
+                foreach (var o in (object[])raw)
+                {
+                    var d = o as Dictionary<string, object>;
+                    if (d != null && d.ContainsKey("id")) list.Add(d);
+                }
+                return list;
+            }
+        }
+        catch { return null; }
+    }
+
+    static string Str(Dictionary<string, object> d, string key)
+    {
+        object v;
+        return d.TryGetValue(key, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : "";
+    }
+
+    static string Cut(string s, int max) { return s.Length <= max ? s : s.Substring(0, max - 1) + "…"; }
 
     /* ---------------- server process ---------------- */
 
@@ -174,7 +250,7 @@ sealed class TrayContext : ApplicationContext
     {
         try
         {
-            var req = (HttpWebRequest)WebRequest.Create(Program.LocalUrl + "/api/snapshot");
+            var req = (HttpWebRequest)WebRequest.Create(Program.ApiUrl + "/api/snapshot");
             req.Timeout = 1500;
             req.Proxy = null;
             using (var res = req.GetResponse())
@@ -238,6 +314,7 @@ sealed class TrayContext : ApplicationContext
     void Quit()
     {
         quitting = true;
+        alertTimer.Dispose();
         restartTimer.Stop();
         StopServer();
         job.Dispose();

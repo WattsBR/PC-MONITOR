@@ -32,6 +32,23 @@ CPU, RAM, GPU, temperatura, rede, latência, bateria e cotas de IA, com relógio
 O painel pode ser adicionado à tela inicial (manifesto PWA). Manter a tela acesa automaticamente só funciona em
 conexão segura (no próprio PC); no celular, aumente o tempo de tela do aparelho.
 
+## Alertas
+
+O servidor confere a cada segundo, mesmo sem nenhum painel aberto, se algo precisa de atenção. Quando precisa, mostra
+um aviso no topo do painel e do modo painel, em todos os aparelhos, e uma **notificação do Windows** pelo ícone da bandeja.
+O alerta some sozinho quando o problema passa; o **×** esconde um aviso neste aparelho até ele acabar.
+
+| Alerta | Quando dispara | Quando some |
+| --- | --- | --- |
+| Temperatura alta | algum sensor real (zona térmica do Windows ou LibreHardwareMonitor) em 90 °C ou mais por 10 s | abaixo de 85 °C |
+| Memória RAM quase esgotada | menos de 5% disponível ou memória comprometida em 95% ou mais, por 5 s (a mesma regra do selo *Pressão crítica*) | 8% disponível e comprometida abaixo de 92% |
+| Disco quase cheio | unidade com menos de 10% livre, no máximo 20 GB (um HD de 4 TB só alerta abaixo de 20 GB) | 20% acima do limite |
+| Cota de IA | Claude ou Codex em 90% ou mais em alguma janela (sessão de 5 h, semanal) | abaixo de 85% ou quando a janela renova |
+
+A margem entre disparar e sumir evita que o aviso fique piscando quando o valor oscila perto do limite. Os limites são fixos
+(`LIMITS` em `server/alerts.mjs`). Cada alerta que começa ou termina também vai para o log do servidor (`[alerta] …`).
+No celular o aviso fica só dentro da página: o navegador só permite notificações em conexão segura (HTTPS).
+
 ## Encerrar processos
 
 Clique num processo do cartão **Processos** (ou em **Todos os processos**, com busca e agrupamento por nome) para encerrá-lo
@@ -134,6 +151,7 @@ server/auth.mjs         pareamento de aparelhos (código + cookie), checagens de
 server/quotas.mjs       cotas de IA (Claude via OAuth do Claude Code, Codex via logs locais)
 server/ping.mjs         latência TCP
 server/processes.mjs    encerrar processos (lista de protegidos, checagem de PID)
+server/alerts.mjs       alertas (limites, atraso e margem para não piscar); testes em alerts.test.mjs (npm test)
 server/agent.ps1        coletor de sensores (uma linha JSON por amostra)
 public/                 manifesto PWA, ícones e service worker
 src/components/ui/      card, gráficos SVG e o painel (system-bento.tsx)

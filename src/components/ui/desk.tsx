@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Expand, Minimize2, Shrink, SunMoon } from "lucide-r
 import { Card, CardLabel } from "@/components/ui/card";
 import { AreaChart, CountUp, heat, tempColor } from "@/components/ui/charts";
 import { ProviderQuota } from "@/components/ui/quotas";
+import { AlertsBar } from "@/components/ui/alerts";
 import { bits, bytes, cn, num } from "@/lib/utils";
 import { lhmReadings } from "@/lib/sensors";
 import { netTypeLabel, primaryAdapter } from "@/lib/net";
@@ -110,6 +111,9 @@ export function DeskView({ snap, connected, onExit }: { snap: Snapshot; connecte
           </button>
         </div>
       </header>
+
+      {/* Compact: one line per alert, so the tiles keep their room on a phone. */}
+      <AlertsBar alerts={t.alerts} compact />
 
       <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label="CPU" className="col-span-2">

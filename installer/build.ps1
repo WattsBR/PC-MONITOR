@@ -23,7 +23,7 @@ New-Item -ItemType Directory -Force "$stage\node", "$stage\server" | Out-Null
 Copy-Item $node "$stage\node\node.exe"
 $nodeLicense = Join-Path (Split-Path $node) 'LICENSE'
 if (Test-Path $nodeLicense) { Copy-Item $nodeLicense "$stage\node\LICENSE" }
-Copy-Item "$root\server\*.mjs", "$root\server\agent.ps1" "$stage\server"
+Copy-Item "$root\server\*.mjs", "$root\server\agent.ps1" "$stage\server" -Exclude '*.test.mjs'
 # The server reads its version from ../package.json; ship a minimal one.
 [IO.File]::WriteAllText("$stage\package.json", (@{ name = 'pc-monitor'; version = $Version; private = $true } | ConvertTo-Json))
 Copy-Item "$root\dist" "$stage\dist" -Recurse
@@ -45,7 +45,7 @@ using System.Reflection;
 [assembly: AssemblyFileVersion("$v4.0")]
 "@ | Set-Content $asm -Encoding UTF8
 Run $csc @('/nologo', '/target:winexe', '/optimize+', '/platform:x64', '/codepage:65001', "/win32icon:$icon",
-  "/out:$stage\PCMonitor.exe", '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
+  "/out:$stage\PCMonitor.exe", '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll',
   "$PSScriptRoot\tray\PCMonitor.cs", $asm)
 
 Step "Compilando MsiBuilder"
