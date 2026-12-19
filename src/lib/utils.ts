@@ -35,4 +35,10 @@ export function duration(sec: number | null | undefined) {
   return `${m}m`;
 }
 
+/** "PC Monitor 1.5.0 · 19/12/2026" a partir da versão e de uma data AAAA-MM-DD; sem fuso, para não mudar o dia. */
+export function versionLabel(version: string | null | undefined, isoDate: string | null | undefined) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate ?? "");
+  return [`PC Monitor ${version || "?"}`, m && `${m[3]}/${m[2]}/${m[1]}`].filter(Boolean).join(" · ");
+}
+
 export const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));

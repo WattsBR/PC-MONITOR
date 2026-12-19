@@ -13,6 +13,9 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 - **[abfa]** CI (`.github/workflows/ci.yml`): `actions/checkout` e `actions/setup-node` passam da v4 para a v5. A v4
   roda em Node 20, que o GitHub está descontinuando e já marcava com aviso; a v5 roda em Node 24. Não muda nada no
   programa.
+- **[abfa]** O cabeçalho do painel mostra a versão e a data dela, abaixo da linha do Windows: "PC Monitor 1.5.0 ·
+  19/12/2026". A versão vem do servidor (`/api/me`); a data é o dia em que o painel foi compilado, gravada pelo Vite
+  (`__BUILD_DATE__` em `vite.config.ts`), então no MSI é o dia em que a versão foi gerada, sem nada a atualizar à mão.
 
 ## 1.5.0 · 19/12/2026
 

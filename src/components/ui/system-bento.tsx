@@ -7,7 +7,7 @@ import { BigValue, Card, CardHeader, CardLabel, KV, Pill } from "@/components/ui
 import { lhmReadings } from "@/lib/sensors";
 import { linkSpeed, netTypeIcon, netTypeLabel, primaryAdapter, wifiSummary } from "@/lib/net";
 import { AreaChart, CountUp, Meter, MirrorWave, Ring, heat, tempColor, useTip } from "@/components/ui/charts";
-import { bits, bytes, clamp, cn, duration, num, rate } from "@/lib/utils";
+import { bits, bytes, clamp, cn, duration, num, rate, versionLabel } from "@/lib/utils";
 import { QuotasCard } from "@/components/ui/quotas";
 import { AlertsBar } from "@/components/ui/alerts";
 import { AllProcessesDialog, EndProcessDialog } from "@/components/ui/process-control";
@@ -83,6 +83,9 @@ function Header({ snap, t, connected, me, onDesk, onPair }: { snap: Snapshot; t:
         <p className="mt-1 text-[13px] text-muted-foreground">
           {[systemName(s), s?.os.caption && `${s.os.caption.replace("Microsoft ", "")} ${s.os.build}`, `ligado há ${duration(t.uptime)}`]
             .filter(Boolean).join(" · ")}
+        </p>
+        <p className="mt-0.5 text-[12px] text-muted-foreground/70" title="Versão do PC Monitor e data em que ela foi gerada">
+          {versionLabel(me.version, __BUILD_DATE__)}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
