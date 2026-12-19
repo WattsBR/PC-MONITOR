@@ -15,6 +15,7 @@ import { createAlerts } from "./alerts.mjs";
 import { flattenLhm } from "./lhm.mjs";
 import { lanAddresses as lanList } from "./lan.mjs";
 import { readJson, staticPath } from "./http.mjs";
+import { FEED, createUpdater } from "./update.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dist");
@@ -38,6 +39,15 @@ const alerts = createAlerts({
   onRaise: (a) => console.log(`[alerta] ${a.title}. ${a.detail}`),
   onClear: (a) => console.log(`[alerta] normalizado: ${a.title}`),
 });
+
+// PCMON_UPDATE_URL aponta a busca de atualizações para um servidor de teste em vez do GitHub.
+const updater = createUpdater({
+  current: VERSION,
+  dataDir: DATA_DIR,
+  feed: process.env.PCMON_UPDATE_URL || FEED,
+  log: (m) => console.log(m),
+});
+updater.start();
 
 const state = { static: null, latest: null, history: [], lhm: null, lhmOk: false, procs: { at: 0, list: [] }, agentPid: null };
 // process.ppid is not cached on Windows (each read snapshots every process), so read it once.
@@ -204,6 +214,9 @@ async function api(req, res, pathname) {
   // Small and stable, for the tray app's Windows notifications (it polls every few seconds).
   if (pathname === "/api/alerts" && req.method === "GET") return json(res, 200, { alerts: alerts.active() });
 
+  // Aparelhos pareados veem se há versão nova; buscar, baixar e instalar só no próprio PC (abaixo).
+  if (pathname === "/api/update" && req.method === "GET") return json(res, 200, updater.state({ local: who.local }));
+
   if (pathname === "/api/stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write(`retry: 2000\nevent: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
@@ -227,6 +240,25 @@ async function api(req, res, pathname) {
 
   // ---- this PC only ----
   if (!who.local) return json(res, 403, { error: "Disponível só no próprio PC." });
+
+  if (pathname === "/api/update/check" && req.method === "POST") {
+    await updater.check({ force: true });
+    return json(res, 200, updater.state({ local: true }));
+  }
+  if (pathname === "/api/update/install" && req.method === "POST") {
+    try { return json(res, 200, updater.requestInstall()); } catch (e) { return json(res, 409, { error: e.message }); }
+  }
+  if (pathname === "/api/update/launched" && req.method === "POST") {
+    const body = await bodyOf(req, res);
+    if (!body) return;
+    return json(res, 200, { ok: updater.markLaunched(Number(body.requestedAt), typeof body.error === "string" ? body.error : null) });
+  }
+  if (pathname === "/api/update/settings" && req.method === "POST") {
+    const body = await bodyOf(req, res);
+    if (!body) return;
+    if (typeof body.autoCheck === "boolean") updater.setAutoCheck(body.autoCheck);
+    return json(res, 200, updater.state({ local: true }));
+  }
 
   if (pathname === "/api/pair/start" && req.method === "POST") {
     return json(res, 200, { ...auth.startPairing(), lan: lanAddresses() });

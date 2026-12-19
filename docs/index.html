@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <script>
   /* ===== Configuração: troque aqui se o repositório ou a versão mudarem ===== */
-  window.PCMON = { repo: "WattsBR/PC-Monitor", version: "1.5.0" };
+  window.PCMON = { repo: "WattsBR/PC-Monitor", version: "1.6.0" };
 </script>
 <style>
   :root {
@@ -194,7 +194,7 @@
 </nav>
 
 <header class="hero wrap">
-  <span class="eyebrow"><span class="dot"></span>Novo na 1.5 · alertas no celular e no Windows, acesso pelo Tailscale de fora de casa</span>
+  <span class="eyebrow"><span class="dot"></span>Novo na 1.6 · o PC Monitor avisa quando sai versão nova e se atualiza com um clique</span>
   <h1>Seu PC, <em>ao vivo</em>, na tela de qualquer aparelho.</h1>
   <p class="lead">CPU, memória RAM, GPU, temperaturas, bateria, discos, rede, processos e suas cotas do Claude e do Codex, atualizados a cada segundo. Pareie o celular com um QR code e use como painel fixo na mesa, sem instalar nada nele.</p>
   <div class="cta">
@@ -320,10 +320,11 @@ npm run msi</pre>
 
   <section id="perguntas">
     <h2>Perguntas frequentes</h2>
-    <details><summary>Meus dados vão para a internet?</summary><p>Não. O servidor roda no seu PC e só responde a aparelhos da sua rede que você pareou. Não há conta, nuvem nem coleta de uso. As únicas conexões de saída são a consulta da sua cota à Anthropic (com o login do Claude Code, se você o usa) e a medição de latência. Esta página é só a apresentação do projeto e não recebe nada do seu computador.</p></details>
+    <details><summary>Meus dados vão para a internet?</summary><p>Não. O servidor roda no seu PC e só responde a aparelhos da sua rede que você pareou. Não há conta, nuvem nem coleta de uso. As únicas conexões de saída são a consulta da sua cota à Anthropic (com o login do Claude Code, se você o usa), a medição de latência e, duas vezes por dia, a consulta da versão mais recente no GitHub (que vê só o IP e a versão instalada; dá para desligar no menu da bandeja). Esta página é só a apresentação do projeto e não recebe nada do seu computador.</p></details>
     <details><summary>Como as cotas de IA são lidas?</summary><p>Claude: o PC Monitor usa o login que o Claude Code já guarda no seu PC para consultar o uso na Anthropic a cada 3 minutos; o token é só lido, nunca enviado a outro lugar. Codex: lido dos registros locais que o Codex CLI grava, sem internet, e atualizado sempre que você usa o Codex. A marca em cada barra mostra o ritmo uniforme até a renovação.</p></details>
     <details><summary>Qualquer pessoa no meu Wi-Fi pode ver o painel?</summary><p>Não. Desde a versão 1.2, cada aparelho precisa ser pareado com um código de 6 dígitos que aparece no PC, vale 5 minutos e só funciona uma vez. Você vê e revoga os aparelhos pareados no próprio painel.</p></details>
     <details><summary>Dá para ver o PC fora de casa?</summary><p>Sim, a partir da versão 1.5, com o <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">Tailscale</a> instalado no PC e no celular, na mesma conta. Em <b>Parear aparelho</b>, escolha <b>Rede → Tailscale (de qualquer lugar)</b> e leia o QR code. Pareando por esse endereço, o mesmo pareamento funciona em casa e fora. Nenhuma porta é aberta no roteador, e o aparelho continua precisando ser pareado.</p></details>
+    <details><summary>Como atualizo o PC Monitor?</summary><p>Da versão 1.6 em diante, ele mesmo avisa: quando sai uma versão nova, aparece uma faixa no painel e uma notificação do Windows. Clique em <b>Instalar agora</b> no PC e confirme a permissão de administrador; o PC Monitor fecha, instala e volta sozinho, com os aparelhos pareados mantidos. O instalador baixado é conferido pelo código SHA-256 publicado no GitHub antes de abrir. Quem tem uma versão anterior baixa a 1.6 aqui uma vez.</p></details>
     <details><summary>Que alertas o PC Monitor dá?</summary><p>Temperatura de 90 °C ou mais por 10 segundos, memória RAM quase esgotada, disco com menos de 10% livre (no máximo 20 GB) e cota do Claude ou do Codex acima de 90%. O aviso aparece no topo do painel em todos os aparelhos e como notificação do Windows. Ele some sozinho quando o problema passa.</p></details>
     <details><summary>Dá para fechar um programa travado pelo celular?</summary><p>Sim. Toque no processo e escolha <b>Fechar</b> (pede ao programa para fechar) ou <b>Forçar</b> (encerra na hora). Os processos essenciais do Windows ficam protegidos, e programas abertos como administrador não podem ser encerrados por aqui.</p></details>
     <details><summary>Precisa rodar como administrador?</summary><p>Só na instalação, para gravar em Program Files e criar a regra de firewall. A leitura dos sensores funciona com usuário comum.</p></details>
