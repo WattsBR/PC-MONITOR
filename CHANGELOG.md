@@ -10,6 +10,16 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
+(nada ainda)
+
+## 1.5.0 · 19/12/2026
+
+Primeira versão com a colaboração do abfa. Destaques: alertas (no painel e como notificação do Windows), acesso
+pelo Tailscale de fora de casa e uma correção de segurança importante (quem usa a 1.4.1 deve atualizar).
+O MSI passa a levar o Node.js 24 (o 20 chegou ao fim do suporte em abril de 2026).
+
+- **[abfa]** Versão 1.5.0: `package.json`, link de download do README e página do projeto (`docs/`), com os novos
+  recursos na lista e no FAQ.
 - **[abfa]** Correção de segurança: **um único pedido derrubava o servidor**, sem precisar de pareamento (a rota dos
   arquivos do painel é aberta para a rede). `GET /%E0` (escape inválido no `decodeURIComponent`) e
   `GET http://[/` (endereço inválido no `new URL`) lançavam exceção fora de qualquer `try`; a bandeja reinicia o
@@ -46,6 +56,10 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 - **[abfa]** `npm run dev` respeita a variável `PORT`: o proxy de `/api` do Vite (`vite.config.ts`) passou a usar a
   mesma porta do servidor, em vez de 5050 fixo. Assim dá para desenvolver com o PC Monitor instalado rodando na 5050:
   `set PORT=5051 && npm run dev` (cmd) ou `$env:PORT=5051; npm run dev` (PowerShell). Sem `PORT`, nada muda.
+
+- **[abfa]** `npm run msi` não derruba mais o `npm run dev` aberto: o Vite vigiava `installer/out`, e o build copia
+  para lá o `node.exe` (travado pelo Windows), o que encerrava o dev com `EBUSY`. Agora essa pasta fica fora do watch
+  (`vite.config.ts`).
 
 ## 1.4.1 · 17/12/2026
 

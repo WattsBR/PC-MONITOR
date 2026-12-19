@@ -8,6 +8,8 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   server: {
     host: true,
+    // `npm run msi` copies node.exe into installer/out while it is locked; watching it crashed `npm run dev` (EBUSY).
+    watch: { ignored: ["**/installer/out/**"] },
     // Keep the browser's Host header: the server only trusts requests that reach it as localhost,
     // so a phone opening the dev server over the LAN still has to pair.
     // PORT is shared with server/index.mjs, so `PORT=5051 npm run dev` works next to an installed copy on 5050.
