@@ -33,8 +33,9 @@ function taskkill(pid, force) {
 /**
  * @param getList  () => { at, list: {pid,name,cpu,mem}[] }  latest full process list from the agent
  * @param ownPids  PIDs of PC Monitor itself (server, sensor agent, tray), never ended
+ * @param end      (pid, force) => Promise<{pid, ok, error?}>; replaced in tests so nothing is really ended
  */
-export function createProcessControl(getList, ownPids) {
+export function createProcessControl(getList, ownPids, end = taskkill) {
   function protectedReason(p, own = ownPids()) {
     if (own.includes(p.pid)) return "Este é o próprio PC Monitor.";
     if (PROTECTED.has(p.name.toLowerCase())) return `${p.name} é essencial para o Windows e não pode ser encerrado por aqui.`;
@@ -61,7 +62,7 @@ export function createProcessControl(getList, ownPids) {
     const own = ownPids();
     const targets = all ? list.filter((p) => p.name === name && !protectedReason(p, own)) : [picked];
     const results = [];
-    for (const p of targets) results.push(await taskkill(p.pid, !!force));
+    for (const p of targets) results.push(await end(p.pid, !!force));
     return { status: 200, name, force: !!force, results, ended: results.filter((r) => r.ok).length };
   }
 

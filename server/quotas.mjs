@@ -22,7 +22,7 @@ const WINDOW_LABELS = {
   seven_day_oauth_apps: ["Semanal · apps", 10080],
 };
 
-function windowLabel(minutes) {
+export function windowLabel(minutes) {
   if (minutes === 300) return "Sessão (5 h)";
   if (minutes === 10080) return "Semanal";
   if (minutes % 1440 === 0) return `${minutes / 1440} dias`;
@@ -54,7 +54,7 @@ function readClaudeLogin() {
 }
 
 /** Accepts both the keyed shape ({ five_hour: { utilization, resets_at } }) and list-style limits. */
-function parseClaude(body) {
+export function parseClaude(body) {
   const keyed = [], listed = [];
   for (const [key, v] of Object.entries(body ?? {})) {
     if (v && typeof v === "object" && typeof v.utilization === "number" && key !== "extra_usage") {
@@ -162,7 +162,7 @@ function newestCodexLog() {
   return best;
 }
 
-function lastRateLimits(file) {
+export function lastRateLimits(file) {
   const size = fs.statSync(file).size;
   const len = Math.min(size, 512 * 1024);
   const fd = fs.openSync(file, "r");
@@ -201,27 +201,31 @@ function createCodex(onChange) {
     let found = null;
     try { found = lastRateLimits(log.path); } catch { /* unreadable */ }
     if (!found) return;
-    const { rl, at } = found;
-    const windows = ["primary", "secondary"].map((k) => rl[k]).filter(Boolean).map((w, i) => ({
-      id: i ? "secondary" : "primary",
-      label: windowLabel(w.window_minutes),
-      used: w.used_percent,
-      resetsAt: toMs(w.resets_at),
-      windowMin: w.window_minutes,
-    }));
-    state = {
-      status: "ok",
-      plan: rl.plan_type ?? null,
-      windows,
-      credits: rl.credits?.unlimited ? "ilimitados" : rl.credits?.has_credits ? `saldo ${rl.credits.balance}` : null,
-      limitReached: !!rl.rate_limit_reached_type,
-      updatedAt: at ?? log.mtime,
-      fromLog: true,
-    };
+    state = parseCodex(found.rl, found.at ?? log.mtime);
     onChange();
   }
 
   return { poll, get: () => state };
+}
+
+/** The `rate_limits` object of a Codex log line, as the dashboard shows it. */
+export function parseCodex(rl, updatedAt) {
+  const windows = ["primary", "secondary"].map((k) => rl[k]).filter(Boolean).map((w, i) => ({
+    id: i ? "secondary" : "primary",
+    label: windowLabel(w.window_minutes),
+    used: w.used_percent,
+    resetsAt: toMs(w.resets_at),
+    windowMin: w.window_minutes,
+  }));
+  return {
+    status: "ok",
+    plan: rl.plan_type ?? null,
+    windows,
+    credits: rl.credits?.unlimited ? "ilimitados" : rl.credits?.has_credits ? `saldo ${rl.credits.balance}` : null,
+    limitReached: !!rl.rate_limit_reached_type,
+    updatedAt,
+    fromLog: true,
+  };
 }
 
 /* ---------------- both ---------------- */

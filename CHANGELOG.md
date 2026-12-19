@@ -10,6 +10,12 @@ Itens sem marca são do Walter. Novas entradas entram em *Não lançado* até vi
 
 ## Não lançado
 
+- **[abfa]** Testes automáticos: `npm test` (Vitest, nova dependência só de desenvolvimento) com 61 testes do servidor
+  (pareamento e proteções, encerrar processos com `taskkill` simulado, cotas do Claude e do Codex, endereços de rede,
+  LibreHardwareMonitor, alertas) e da interface (sensores, rede, formatação, histórico da GPU). CI no GitHub Actions
+  roda testes e build em cada push e pull request. Para testar sem subir o servidor, `flattenLhm` e a lista de
+  endereços saíram do `index.mjs` para `server/lhm.mjs` e `server/lan.mjs`; o código é o mesmo.
+
 - **[abfa]** Acesso pelo Tailscale, de fora de casa: o servidor passa a listar o endereço `100.x` da placa "Tailscale"
   (depois dos endereços da rede local, marcado com `kind: "tailscale"`), e o diálogo *Parear aparelho* oferece
   "Tailscale (de qualquer lugar)", com QR code e instruções próprias. O firewall não muda: a regra atual do MSI já

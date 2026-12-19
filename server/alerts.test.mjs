@@ -1,5 +1,5 @@
-// Run with: npm test   (node's built-in test runner, no dependencies)
-import test from "node:test";
+// Run with: npm test
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createAlerts, LIMITS } from "./alerts.mjs";
 

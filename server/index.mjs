@@ -12,6 +12,8 @@ import { startQuotas } from "./quotas.mjs";
 import { startPing } from "./ping.mjs";
 import { createProcessControl } from "./processes.mjs";
 import { createAlerts } from "./alerts.mjs";
+import { flattenLhm } from "./lhm.mjs";
+import { lanAddresses as lanList } from "./lan.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dist");
@@ -102,31 +104,6 @@ function onTick(tick) {
 
 /* ---------------- LibreHardwareMonitor (optional: fans, real temps, power) ---------------- */
 
-const KIND_BY_UNIT = { RPM: "fan", "°C": "temperature", MHz: "clock", W: "power", V: "voltage", "%": "load" };
-
-function flattenLhm(node, trail = [], out = []) {
-  for (const child of node.Children ?? []) {
-    const m = typeof child.Value === "string" && child.Value.match(/^(-?[\d.,]+)\s*(.+)$/);
-    if (m && !child.Children?.length) {
-      const unit = m[2].trim();
-      const kind = (child.Type ?? "").toLowerCase() || KIND_BY_UNIT[unit];
-      if (kind) {
-        out.push({
-          hardware: trail[1] ?? trail[0] ?? "",
-          group: trail[trail.length - 1] ?? "",
-          name: child.Text,
-          value: Number(m[1].replace(",", ".")),
-          unit,
-          kind,
-        });
-      }
-    } else {
-      flattenLhm(child, [...trail, child.Text], out);
-    }
-  }
-  return out;
-}
-
 async function pollLhm() {
   try {
     const res = await fetch(LHM_URL, { signal: AbortSignal.timeout(800) });
@@ -139,30 +116,7 @@ async function pollLhm() {
 
 /* ---------------- http ---------------- */
 
-/** Tailscale gives each device a 100.64.0.0/10 address on an adapter named "Tailscale". The name check keeps out
- *  a PC plugged straight into an ISP modem with a carrier-grade NAT address from the same range. */
-const isTailscale = (a) => {
-  const [o1, o2] = a.address.split(".").map(Number);
-  return o1 === 100 && o2 >= 64 && o2 <= 127 && /tailscale/i.test(a.name);
-};
-
-// Private ranges, home-LAN style first (192.168 > 10 > 172.16/12); physical adapters before virtual ones.
-// Tailscale comes last: the first address is the one shown at the top and copied from the tray.
-function lanRank(a) {
-  if (isTailscale(a)) return 10;
-  const [o1, o2] = a.address.split(".").map(Number);
-  const range = o1 === 192 && o2 === 168 ? 0 : o1 === 10 ? 1 : o1 === 172 && o2 >= 16 && o2 <= 31 ? 2 : -1;
-  if (range < 0) return -1;
-  return range * 2 + (/wi-?fi|wlan|ethernet|eth\d|en\d/i.test(a.name) ? 0 : 1);
-}
-
-function lanAddresses() {
-  return Object.entries(os.networkInterfaces())
-    .flatMap(([name, list]) => (list ?? []).map((a) => ({ name, ...a })))
-    .filter((a) => a.family === "IPv4" && !a.internal && lanRank(a) >= 0)
-    .sort((a, b) => lanRank(a) - lanRank(b))
-    .map((a) => ({ name: a.name, address: a.address, url: `http://${a.address}:${PORT}`, kind: isTailscale(a) ? "tailscale" : "lan" }));
-}
+const lanAddresses = () => lanList(PORT);
 
 function snapshot() {
   return {
